@@ -8,23 +8,39 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
+<script>
+// Before the first paint, so that the page does not flash in the other theme.
+try {
+  var theme = localStorage.getItem('playnite-library-theme');
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+} catch (e) { /* storage blocked: follow the device */ }
+</script>
 <title>La mia libreria giochi</title>
 <style>
 :root {
+  color-scheme: light;
   --bg: #f2f3f5; --surface: #fff; --line: #d3d7dd; --text: #1b2027; --muted: #59626f;
   --accent: #2b5fc7; --gfn: #3f6b00; --gfn-bg: #e2f2c4;
   --gap: 20px; --card: 168px; --pad: clamp(12px, 3vw, 40px);
 }
+/* The device decides, unless the visitor chose with the button (data-theme). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme=light]) {
+    color-scheme: dark;
     --bg: #14171c; --surface: #1f242c; --line: #363d48; --text: #eceff3; --muted: #a0a9b6;
     --accent: #8db4ff; --gfn: #c3ee7c; --gfn-bg: #2b3d10;
   }
 }
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #14171c; --surface: #1f242c; --line: #363d48; --text: #eceff3; --muted: #a0a9b6;
+  --accent: #8db4ff; --gfn: #c3ee7c; --gfn-bg: #2b3d10;
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
-header { padding: 28px var(--pad) 8px; }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 28px var(--pad) 8px; }
+#theme { flex: none; width: 44px; height: 44px; margin-top: -4px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; }
 h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.1rem); font-weight: 650; line-height: 1.15; }
 header p { margin: 4px 0 0; color: var(--muted); }
 
@@ -100,8 +116,14 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
   </div>
 </template>
 <header>
+  <div>
   <h1>La mia libreria giochi</h1>
   <p>Aggiornata il <time datetime="{{DATE}}">{{DATE}}</time></p>
+  </div>
+  <button type="button" id="theme">
+    <svg class="moon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.8 8.8 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.8 9.8 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+    <svg class="sun" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+  </button>
 </header>
 <div class="bar">
 <form class="filters" role="search" onsubmit="return false">
@@ -262,6 +284,24 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
     var far = scrollY > innerHeight * 3 || matchMedia('(prefers-reduced-motion: reduce)').matches;
     scrollTo({ top: 0, behavior: far ? 'auto' : 'smooth' });
   });
+
+  var root = document.documentElement, systemDark = matchMedia('(prefers-color-scheme: dark)');
+  function isDark() { return root.dataset.theme ? root.dataset.theme === 'dark' : systemDark.matches; }
+  // The icon shows the theme that a click switches to.
+  function showTheme() {
+    var dark = isDark(), label = dark ? 'Passa al tema chiaro' : 'Passa al tema scuro';
+    document.querySelector('#theme .sun').style.display = dark ? '' : 'none';
+    document.querySelector('#theme .moon').style.display = dark ? 'none' : '';
+    $('theme').title = label;
+    $('theme').setAttribute('aria-label', label);
+  }
+  $('theme').addEventListener('click', function () {
+    root.dataset.theme = isDark() ? 'light' : 'dark';
+    try { localStorage.setItem('playnite-library-theme', root.dataset.theme); } catch (e) { /* lasts until reload */ }
+    showTheme();
+  });
+  systemDark.addEventListener('change', showTheme);
+  showTheme();
 
   apply();
   // Opened from a link to a letter.

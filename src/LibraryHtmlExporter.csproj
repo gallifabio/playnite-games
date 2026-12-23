@@ -5,7 +5,7 @@
     <LangVersion>8.0</LangVersion>
     <RootNamespace>LibraryHtmlExporter</RootNamespace>
     <AssemblyName>LibraryHtmlExporter</AssemblyName>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <DebugType>none</DebugType>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- Lets the Linux build container compile the WPF view. -->

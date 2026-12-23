@@ -1,10 +1,10 @@
 # Library HTML Exporter per Playnite
 
-Esporta la libreria di Playnite in una pagina HTML responsiva: griglia di copertine con titolo, store, anno di uscita e disponibilità su GeForce NOW, più ricerca, filtri, ordinamento e salto alla lettera iniziale.
+Esporta la libreria di Playnite in una pagina HTML responsiva: griglia di copertine con titolo, store, anno di uscita e disponibilità su GeForce NOW, più ricerca, filtri, ordinamento e salto alla lettera iniziale. Il tema chiaro o scuro segue il dispositivo; il pulsante in alto a destra lo cambia e il browser ricorda la scelta.
 
 ## Installazione
 
-Apri `LibraryHtmlExporter_1.2.0.pext` con Playnite installato (oppure trascinalo nella finestra di Playnite) e riavvia. Richiede Playnite 10.
+Apri `LibraryHtmlExporter_1.3.0.pext` con Playnite installato (oppure trascinalo nella finestra di Playnite) e riavvia. Richiede Playnite 10.
 
 ## Uso
 
@@ -33,4 +33,4 @@ Test (solo Windows):
     dotnet build tests/LibraryHtmlExporter.Tests.csproj -c Release
     tests\bin\Release\LibraryHtmlExporter.Tests.exe
 
-`.github/workflows/build.yml` esegue i test su Windows e crea il pacchetto nel container a ogni push su `main` e a ogni pull request. Per pubblicare una release aggiorna la versione in `src/extension.yaml` e `src/LibraryHtmlExporter.csproj`, poi crea il tag corrispondente, ad esempio `v1.2.1`.
+`.github/workflows/build.yml` esegue i test su Windows e crea il pacchetto nel container a ogni push su `main` e a ogni pull request. Per pubblicare una release aggiorna la versione in `src/extension.yaml` e `src/LibraryHtmlExporter.csproj`, poi crea il tag corrispondente, ad esempio `v1.3.1`.
