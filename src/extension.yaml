@@ -1,0 +1,7 @@
+Id: LibraryHtmlExporter_Plugin
+Name: Library HTML Exporter
+Author: Library HTML Exporter
+Version: 1.2.0
+Module: LibraryHtmlExporter.dll
+Type: GenericPlugin
+Icon: icon.png

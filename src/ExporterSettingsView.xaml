@@ -1,0 +1,46 @@
+<UserControl x:Class="LibraryHtmlExporter.ExporterSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20" MaxWidth="720" HorizontalAlignment="Stretch">
+            <TextBlock Text="Esportazione" FontWeight="Bold" FontSize="16" Margin="0,0,0,10" />
+            <TextBlock Text="Cartella di esportazione" Margin="0,0,0,4" />
+            <DockPanel Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Content="Sfoglia…" Padding="12,4" Margin="8,0,0,0" Command="{Binding BrowseCommand}" />
+                <TextBox Text="{Binding Settings.OutputFolder, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+            </DockPanel>
+
+            <TextBlock Text="Quando esportare" Margin="0,0,0,4" />
+            <RadioButton GroupName="ExportMode" Content="Manualmente, dal menu Estensioni → Library HTML Exporter" Margin="0,2"
+                         IsChecked="{Binding Settings.ManualExport}" />
+            <RadioButton GroupName="ExportMode" Content="In automatico, dopo ogni aggiornamento della libreria" Margin="0,2,0,12"
+                         IsChecked="{Binding Settings.AutoExport}" />
+
+            <TextBlock Text="Copertine" Margin="0,0,0,4" />
+            <ComboBox ItemsSource="{Binding CoverModes}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                      SelectedValue="{Binding Settings.CoverMode}" Margin="0,0,0,8" />
+            <CheckBox IsChecked="{Binding Settings.RecheckCovers}" Margin="0,0,0,12">
+                <TextBlock TextWrapping="Wrap" Text="Ricontrolla i link delle copertine a ogni esportazione e sostituisci quelli non funzionanti (più lento; se disattivato usa la cache)" />
+            </CheckBox>
+
+            <CheckBox Content="Includi i giochi nascosti" IsChecked="{Binding Settings.IncludeHidden}" Margin="0,0,0,12" />
+
+            <TextBlock TextWrapping="Wrap" Margin="0,0,0,4"
+                       Text="Unisci i titoli uguali presenti su più store se gli anni di uscita differiscono al massimo di (anni):" />
+            <TextBox Text="{Binding Settings.MaxYearGap, UpdateSourceTrigger=PropertyChanged}" Width="60" HorizontalAlignment="Left" Margin="0,0,0,24" />
+
+            <TextBlock Text="Pubblicazione su GitHub" FontWeight="Bold" FontSize="16" Margin="0,0,0,10" />
+            <CheckBox x:Name="GitEnabled" Content="Esegui commit e push dopo ogni esportazione" IsChecked="{Binding Settings.GitEnabled}" Margin="0,0,0,12" />
+            <StackPanel IsEnabled="{Binding IsChecked, ElementName=GitEnabled}">
+                <TextBlock Text="URL del repository (HTTPS o SSH)" Margin="0,0,0,4" />
+                <TextBox Text="{Binding Settings.GitUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+                <TextBlock Text="Branch (vuoto = quello predefinito del repository)" Margin="0,0,0,4" />
+                <TextBox Text="{Binding Settings.GitBranch, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+                <TextBlock Text="Cartella nel repository (vuoto = radice, ad esempio docs)" Margin="0,0,0,4" />
+                <TextBox Text="{Binding Settings.GitSubfolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+                <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                           Text="Servono git nel PATH e le credenziali già configurate. Se il repository è pubblico, chiunque potrà vedere l'elenco dei tuoi giochi." />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

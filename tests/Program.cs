@@ -1,0 +1,302 @@
+using LibraryHtmlExporter;
+using LibraryHtmlExporter.Core;
+using Playnite.SDK;
+using Playnite.SDK.Models;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Runtime.Remoting.Messaging;
+using System.Runtime.Remoting.Proxies;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+/// <summary>Console tests: "tests.exe [--online] [--keep folder]". Exit code 1 on failure.</summary>
+internal static class Program
+{
+    private static int failures;
+
+    private static void Check(bool ok, string name)
+    {
+        Console.WriteLine((ok ? "ok    " : "FAIL  ") + name);
+        if (!ok) failures++;
+    }
+
+    private static bool Throws<T>(Action action) where T : Exception
+    {
+        try { action(); return false; } catch (T) { return true; }
+    }
+
+    private static GameEntry E(string name, string store, int? year, bool gfn = false, string steam = null) =>
+        new GameEntry { Id = Guid.NewGuid(), Name = name, Store = store, Year = year, OnGeforceNow = gfn, SteamAppId = steam, CoverKey = name };
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        var keep = Array.IndexOf(args, "--keep");
+        var root = keep >= 0 ? Path.GetFullPath(args[keep + 1]) : Path.Combine(Path.GetTempPath(), "lhe-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            Grouping();
+            Validation();
+            Covers(root);
+            Page(root);
+            Thumbnails(root);
+            GitPublishing(root);
+            SettingsView(root);
+            if (args.Contains("--online")) Online(root);
+        }
+        finally
+        {
+            if (keep < 0) DeleteTree(root);
+        }
+
+        Console.WriteLine(failures == 0 ? "All tests passed." : failures + " test(s) failed.");
+        return failures == 0 ? 0 : 1;
+    }
+
+    private static void DeleteTree(string path)
+    {
+        foreach (var f in Directory.GetFiles(path, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+        Directory.Delete(path, true);
+    }
+
+    private static void Grouping()
+    {
+        var g = GameGrouper.Group(new[]
+        {
+            E("The Witcher® 3: Wild Hunt", "Steam", 2015), E("The Witcher 3 - Wild Hunt", "GOG", 2016, true),
+            E("Doom", "GOG", 1993), E("DOOM", "Steam", 2016), E("Pokémon", "A", null), E("Pokemon", "A", 2000),
+            E("Control", "Epic", 2019), E("Control", GameGrouper.GeforceNowName, null, true), E("???", "A", null), E("!!!", "A", null)
+        }, 3);
+        var w = g.Single(x => x.Name.StartsWith("The Witcher"));
+        Check(w.Stores.SequenceEqual(new[] { "GOG", "Steam" }) && w.Year == 2015 && w.OnGeforceNow, "same title on two stores is merged");
+        Check(g.Count(x => x.Name.ToLower() == "doom") == 2, "remakes with distant years stay separate");
+        Check(g.Count(x => x.Name.StartsWith("Pok")) == 1, "accents and missing year do not split");
+        var c = g.Single(x => x.Name == "Control");
+        Check(c.Stores.SequenceEqual(new[] { "Epic" }) && c.OnGeforceNow, "GeForce NOW is a flag, not a store");
+        Check(g.Any(x => x.Name == "???") && g.Any(x => x.Name == "!!!"), "symbol-only names stay separate");
+    }
+
+    private static void Validation()
+    {
+        Func<string, string, string, bool> ok = (u, b, s) => GitPublisher.ValidateTarget(u, b, s).Count == 0;
+        Check(ok("https://github.com/u/r.git", "", "") && ok("git@github.com:u/r.git", "gh-pages", "docs/games"), "valid repositories accepted");
+        Check(!ok("--upload-pack=x", "", "") && !ok("https://u:tok@github.com/u/r", "", "") && !ok("", "", ""), "bad URLs refused");
+        Check(!ok("https://github.com/u/r", "-x", "") && !ok("https://github.com/u/r", "", "../x") && !ok("https://github.com/u/r", "", ".git"), "bad branch and folder refused");
+        Check(CoverResolver.Optimize("http://images.igdb.com/igdb/image/upload/t_1080p/a.jpg") == "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/a.jpg", "IGDB image size reduced");
+    }
+
+    private static void Covers(string root)
+    {
+        var path = Path.Combine(root, "cache", "covers.json");
+        int calls = 0;
+        Func<GameEntry, IEnumerable<string>> lookup = e => { calls++; return new[] { null, "C:\\x.jpg", e.Name == "None" ? null : "https://img/" + e.Name }; };
+        Func<string, CancellationToken, Task<bool>> image = (u, t) => Task.FromResult(!u.Contains("steamstatic"));
+        Func<List<GameGroup>> groups = () => new[] { "A", "None" }.Select((n, i) => new GameGroup { Name = n, Entries = { new GameEntry { Id = new Guid(i + 1, 0, 0, new byte[8]), Name = n, CoverKey = "k", SteamAppId = "1" } } }).ToList();
+
+        var first = groups();
+        new CoverResolver(path, lookup, false, image).ResolveAsync(first, null, CancellationToken.None).Wait();
+        Check(first[0].Cover == "https://img/A" && first[1].Cover == null && calls == 2, "provider used when Steam has no cover");
+        var second = groups();
+        new CoverResolver(path, lookup, false, image).ResolveAsync(second, null, CancellationToken.None).Wait();
+        Check(second[0].Cover == "https://img/A" && calls == 2, "results are cached between exports");
+        var third = groups();
+        third[0].Entries[0].CoverKey = "changed";
+        new CoverResolver(path, lookup, false, image).ResolveAsync(third, null, CancellationToken.None).Wait();
+        Check(calls == 3, "a changed cover is looked up again");
+
+        calls = 0;
+        Func<string, Func<string, bool>, GameGroup> recheck = (newUrl, alive) =>
+        {
+            var gs = groups().Take(1).ToList();
+            gs[0].Entries[0].CoverKey = "changed";
+            new CoverResolver(path, e => { calls++; return new[] { newUrl }; }, true, (u, t) => Task.FromResult(alive(u))).ResolveAsync(gs, null, CancellationToken.None).Wait();
+            return gs[0];
+        };
+        Check(recheck("https://img/new", u => true).Cover == "https://img/A" && calls == 0, "recheck keeps a working link");
+        Check(recheck("https://img/new", u => u.EndsWith("/new")).Cover == "https://img/new" && calls == 1, "recheck replaces a broken link");
+        Check(recheck("https://img/x", u => throw new HttpRequestException()).Cover == "https://img/new", "recheck keeps the link when the network fails");
+        Check(recheck(null, u => false).Cover == null, "recheck drops a broken link without replacement");
+
+        var offline = Path.Combine(root, "cache", "offline.json");
+        var fourth = groups();
+        new CoverResolver(offline, lookup, false, (u, t) => throw new HttpRequestException()).ResolveAsync(fourth, null, CancellationToken.None).Wait();
+        Check(fourth.All(x => x.Cover == null) && !File.ReadAllText(offline).Contains("CoverKey"), "network errors are not cached");
+    }
+
+    private static void Page(string root)
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(root, "page")).FullName;
+        var groups = GameGrouper.Group(new[] { E("</script><script>alert(1)</script> {{DATE}}", "Steam", 2001) }, 3);
+        Check(PageWriter.WritePage(dir, groups, true, new DateTime(2026, 1, 2)), "page written");
+        var html = File.ReadAllText(Path.Combine(dir, "index.html"));
+        Check(!html.Contains("<script>alert") && html.Contains("{{DATE}}\""), "titles cannot inject markup or placeholders");
+        Check(!PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 5)), "unchanged library leaves the page alone");
+        Check(PageWriter.WritePage(dir, groups, false, new DateTime(2026, 5, 5)), "changed data rewrites the page");
+        File.WriteAllText(Path.Combine(dir, "index.html"), "my site");
+        Check(Throws<ExportException>(() => PageWriter.EnsureReplaceable(dir)), "someone else's index.html is not overwritten");
+    }
+
+    private static string MakeImage(string path, int w, int h)
+    {
+        var pixels = new byte[w * h * 3];
+        for (var i = 0; i < pixels.Length; i++) pixels[i] = (byte)(i / 97);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(w, h, 96, 96, PixelFormats.Rgb24, null, pixels, w * 3)));
+        using (var s = File.Create(path)) enc.Save(s);
+        return path;
+    }
+
+    private static void Thumbnails(string root)
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(root, "thumbs")).FullName;
+        var entry = E("Local", "GOG", 2000);
+        entry.CoverFile = MakeImage(Path.Combine(root, "cover.png"), 1200, 1800);
+        var broken = E("Broken", "GOG", 2000);
+        broken.CoverFile = Path.Combine(root, "broken.png");
+        File.WriteAllText(broken.CoverFile, "not an image");
+        var groups = GameGrouper.Group(new[] { entry, broken }, 3);
+        PageWriter.WriteThumbnails(dir, groups, true, CancellationToken.None);
+        var local = groups.Single(g => g.Name == "Local");
+        var file = Path.Combine(dir, local.Cover ?? "missing");
+        Check(File.Exists(file) && BitmapFrame.Create(new Uri(file), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).PixelWidth == 300, "thumbnail created at 300 px");
+        Check(groups.Single(g => g.Name == "Broken").Cover == null, "unreadable image is skipped");
+        File.WriteAllText(Path.Combine(dir, "covers", "mine.jpg"), "x");
+        PageWriter.WriteThumbnails(dir, new List<GameGroup>(), true, CancellationToken.None);
+        Check(!File.Exists(file) && File.Exists(Path.Combine(dir, "covers", "mine.jpg")), "only own stale thumbnails are removed");
+    }
+
+    private static string Git(string dir, string arguments)
+    {
+        using (var p = Process.Start(new ProcessStartInfo("git", arguments) { WorkingDirectory = dir, UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true }))
+        {
+            var o = p.StandardOutput.ReadToEnd();
+            p.WaitForExit();
+            return o.Trim();
+        }
+    }
+
+    private static void GitPublishing(string root)
+    {
+        // Commits need an identity, which build machines lack.
+        foreach (var who in new[] { "AUTHOR", "COMMITTER" })
+        {
+            Environment.SetEnvironmentVariable($"GIT_{who}_NAME", "Test");
+            Environment.SetEnvironmentVariable($"GIT_{who}_EMAIL", "test@example.invalid");
+        }
+
+        // The space in the path also exercises argument quoting.
+        var remote = Directory.CreateDirectory(Path.Combine(root, "remote repo.git")).FullName;
+        Git(remote, "init --bare --quiet -b main");
+        var export = Directory.CreateDirectory(Path.Combine(root, "export")).FullName;
+        var groups = GameGrouper.Group(new[] { E("One", "Steam", 2001) }, 3);
+        PageWriter.WritePage(export, groups, true, DateTime.Now);
+        Func<string, string, GitPublisher> make = (b, s) => new GitPublisher(Path.Combine(root, "clone"), remote, b, s);
+
+        Check(make("", "").Publish(export, 1, CancellationToken.None), "first push to an empty repository");
+        Check(Git(remote, "ls-tree -r --name-only main") == "index.html", "page is on the default branch");
+        Check(!make("", "").Publish(export, 1, CancellationToken.None), "no commit without changes");
+
+        var other = Path.Combine(root, "other");
+        Git(root, $"clone --quiet \"{remote}\" other");
+        File.WriteAllText(Path.Combine(other, "README.md"), "x");
+        Git(other, "add ."); Git(other, "commit --quiet -m other"); Git(other, "push --quiet origin main");
+        Directory.CreateDirectory(Path.Combine(export, "covers"));
+        File.WriteAllText(Path.Combine(export, "covers", new string('a', 32) + "-" + new string('b', 8) + ".jpg"), "x");
+        Check(make("", "").Publish(export, 1, CancellationToken.None), "push after someone else's commit");
+        var tree = Git(remote, "ls-tree -r --name-only main");
+        Check(tree.Contains("README.md") && tree.Contains("covers/"), "other files are preserved");
+        Check(Git(remote, "rev-list --count main") == "3", "history is preserved");
+
+        Directory.Delete(Path.Combine(export, "covers"), true);
+        make("", "").Publish(export, 1, CancellationToken.None);
+        Check(!Git(remote, "ls-tree -r --name-only main").Contains("covers/"), "removed thumbnails leave the repository");
+        Check(make("gh-pages", "docs/games").Publish(export, 1, CancellationToken.None) &&
+            Git(remote, "ls-tree -r --name-only gh-pages") == "docs/games/index.html", "new branch and subfolder");
+        Check(Throws<ExportException>(() => new GitPublisher(Path.Combine(root, "clone2"), Path.Combine(root, "nowhere"), "", "").Publish(export, 1, CancellationToken.None)), "git failure is reported");
+    }
+
+    /// <summary>Stand-in for any Playnite interface: answers only what the test provides.</summary>
+    private class Fake<T> : RealProxy
+    {
+        private readonly Dictionary<string, object> values;
+        private Fake(Dictionary<string, object> values) : base(typeof(T)) { this.values = values; }
+        public static T Create(Dictionary<string, object> values = null) => (T)new Fake<T>(values ?? new Dictionary<string, object>()).GetTransparentProxy();
+        public override IMessage Invoke(IMessage msg)
+        {
+            var call = (IMethodCallMessage)msg;
+            values.TryGetValue(call.MethodName, out var value);
+            return new ReturnMessage(value, null, 0, call.LogicalCallContext, call);
+        }
+    }
+
+    private static void SettingsView(string root)
+    {
+        var data = Directory.CreateDirectory(Path.Combine(root, "data")).FullName;
+        var api = Fake<IPlayniteAPI>.Create(new Dictionary<string, object>
+        {
+            ["get_Paths"] = Fake<IPlaynitePathsAPI>.Create(new Dictionary<string, object> { ["get_ExtensionsDataPath"] = data })
+        });
+        LibraryHtmlExporterPlugin plugin = null;
+        try { plugin = new LibraryHtmlExporterPlugin(api); }
+        catch (Exception e) { Console.WriteLine(e); }
+        Check(plugin != null, "plugin can be created");
+        if (plugin == null) return;
+
+        var vm = (ExporterSettingsViewModel)plugin.GetSettings(false);
+        vm.BeginEdit();
+        vm.Settings.OutputFolder = @"D:\Giochi\pagina";
+        vm.Settings.AutoExport = true;
+        vm.Settings.GitEnabled = true;
+        vm.Settings.GitUrl = "https://github.com/utente/giochi.git";
+        Check(vm.VerifySettings(out _), "settings verify");
+
+        var view = plugin.GetSettingsView(false);
+        view.DataContext = vm;
+        view.Background = Brushes.White;
+        var window = new Window { Content = view, Width = 780, Height = 720, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -5000 };
+        window.Show();
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        var bitmap = new RenderTargetBitmap(780, 720, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(view);
+        window.Close();
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bitmap));
+        using (var s = File.Create(Path.Combine(root, "settings.png"))) enc.Save(s);
+        Check(vm.Settings.AutoExport, "view keeps the automatic mode");
+        vm.CancelEdit();
+        Check(!vm.Settings.AutoExport && vm.Settings.OutputFolder == "", "cancel restores the settings");
+    }
+
+    private static void Online(string root)
+    {
+        var games = new List<GameEntry>();
+        Action<string, int?, string, string[]> add = (n, y, steam, stores) =>
+        {
+            foreach (var s in stores) games.Add(E(n, s, y, steam != null && y > 2010, s == "Steam" ? steam : null));
+        };
+        add("Portal 2", 2011, "620", new[] { "Steam" });
+        add("The Witcher 3: Wild Hunt", 2015, "292030", new[] { "Steam", "GOG", "Epic" });
+        add("Hades", 2020, "1145360", new[] { "Steam", "Epic" });
+        add("Control Ultimate Edition", 2020, "870780", new[] { "Steam", "Epic" });
+        add("Cyberpunk 2077", 2020, "1091500", new[] { "GOG", "Steam" });
+        add("Stardew Valley", 2016, "413150", new[] { "Steam", "Xbox" });
+        add("Half-Life 2", 2004, "220", new[] { "Steam" });
+        add("Disco Elysium", 2019, "632470", new[] { "Steam", "Epic", "GOG" });
+        add("Alan Wake 2", 2023, null, new[] { "Epic" });
+        add("Un titolo molto lungo senza copertina: edizione definitiva da collezione", null, null, new[] { "Senza store" });
+        for (var i = 1; i <= 300; i++) add("Gioco di prova " + i, 1985 + i % 40, null, new[] { i % 3 == 0 ? "GOG" : "Epic" });
+        var groups = GameGrouper.Group(games, 3);
+        new CoverResolver(Path.Combine(root, "cache", "online.json"), e => new string[0]).ResolveAsync(groups, null, CancellationToken.None).Wait();
+        Check(groups.Count(g => g.Cover != null) == 8, "Steam covers found online");
+        var dir = Directory.CreateDirectory(Path.Combine(root, "demo")).FullName;
+        PageWriter.WritePage(dir, groups, true, DateTime.Now);
+    }
+}

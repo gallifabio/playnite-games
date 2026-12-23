@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="Playnite Library HTML Exporter">
+<meta name="content-hash" content="{{HASH}}">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>La mia libreria giochi</title>
+<style>
+:root {
+  --bg: #f2f3f5; --surface: #fff; --line: #d3d7dd; --text: #1b2027; --muted: #59626f;
+  --accent: #2b5fc7; --gfn: #3f6b00; --gfn-bg: #e2f2c4;
+  --gap: 20px; --card: 168px; --pad: clamp(12px, 3vw, 40px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --surface: #1f242c; --line: #363d48; --text: #eceff3; --muted: #a0a9b6;
+    --accent: #8db4ff; --gfn: #c3ee7c; --gfn-bg: #2b3d10;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+header { padding: 28px var(--pad) 8px; }
+h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.1rem); font-weight: 650; line-height: 1.15; }
+header p { margin: 4px 0 0; color: var(--muted); }
+
+.bar { position: sticky; top: 0; z-index: 2; padding: 12px 0 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 0 var(--pad) 8px; }
+.letters { display: flex; overflow-x: auto; padding: 0 var(--pad) 6px; scrollbar-width: none; }
+.letters::-webkit-scrollbar { display: none; }
+.letters a { flex: 1 0 25px; height: 40px; display: grid; place-items: center; border-radius: 6px; color: var(--accent); font-weight: 600; text-decoration: none; }
+.letters a[href]:hover { background: var(--surface); }
+.letters a:not([href]) { color: var(--muted); opacity: .5; font-weight: 400; }
+.letters a:focus-visible { outline-offset: -3px; }
+#toTop {
+  position: fixed; z-index: 3; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%;
+  background: var(--surface); color: var(--text); box-shadow: 0 2px 10px rgb(0 0 0 / .25); cursor: pointer;
+}
+.filters input[type=search], .filters select, .toggle {
+  height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; padding: 0 12px;
+}
+.filters input[type=search] { flex: 1 1 240px; min-width: 0; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
+.toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+main { padding: 16px var(--pad) 48px; }
+#count { margin: 0 0 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#grid { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--gap) * 1.3) var(--gap); grid-template-columns: repeat(auto-fill, minmax(var(--card), 1fr)); }
+#grid li { min-width: 0; scroll-margin-top: calc(var(--bar, 120px) + 12px); }
+.cover { position: relative; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; background: linear-gradient(160deg, hsl(var(--hue) 38% 38%), hsl(calc(var(--hue) + 40) 42% 20%)); }
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.blank { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10%; padding: 10%; color: #fff; text-align: center; }
+.blank::before { content: ""; position: absolute; inset: 6%; border: 1px solid rgb(255 255 255 / .28); border-radius: 4px; }
+.blank svg { width: 62%; height: auto; flex: none; }
+.blank span { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.meta { margin: 0; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+.gfn { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 4px; background: var(--gfn-bg); color: var(--gfn); font-size: .8125rem; font-weight: 600; }
+#empty { padding: 48px 0; text-align: center; color: var(--muted); }
+#empty button { margin-top: 12px; height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+
+@media (max-width: 900px) { :root { --card: 140px; --gap: 16px; } }
+@media (max-width: 740px) {
+  /* The fade tells that more letters follow. */
+  .letters { padding-right: 56px; -webkit-mask-image: linear-gradient(to left, transparent, #000 56px); mask-image: linear-gradient(to left, transparent, #000 56px); }
+  .letters a { flex-basis: 36px; }
+}
+@media (max-width: 560px) {
+  :root { --card: 104px; --gap: 12px; }
+  header { padding-top: 18px; }
+  .filters { gap: 8px; }
+  .filters input[type=search] { flex-basis: 150px; }
+  .filters select { order: 1; flex: 1 1 40%; min-width: 0; }
+  h2 { font-size: .875rem; }
+  .meta, .gfn { font-size: .75rem; }
+  .blank span { font-size: .8125rem; }
+}
+/* On a phone held sideways a sticky bar would hide most of the grid. */
+@media (max-height: 480px) { .bar { position: static; } #grid li { scroll-margin-top: 12px; } }
+</style>
+</head>
+<body>
+<template id="blank">
+  <div class="blank" aria-hidden="true">
+    <svg viewBox="0 0 120 80">
+      <path fill="#fff" fill-opacity=".92" d="M36 12h48c17 0 26 13 30 33 3 16 0 27-9 27-8 0-13-7-19-16H34c-6 9-11 16-19 16-9 0-12-11-9-27 4-20 13-33 30-33z"/>
+      <g fill="hsl(var(--hue) 42% 28%)">
+        <path d="M32 24h7v8h8v7h-8v8h-7v-8h-8v-7h8z"/>
+        <circle cx="84" cy="25" r="4.5"/><circle cx="84" cy="45" r="4.5"/><circle cx="74" cy="35" r="4.5"/><circle cx="94" cy="35" r="4.5"/>
+        <rect x="53" y="33" width="5" height="4" rx="2"/><rect x="62" y="33" width="5" height="4" rx="2"/>
+      </g>
+    </svg>
+    <span></span>
+  </div>
+</template>
+<header>
+  <h1>La mia libreria giochi</h1>
+  <p>Aggiornata il <time datetime="{{DATE}}">{{DATE}}</time></p>
+</header>
+<div class="bar">
+<form class="filters" role="search" onsubmit="return false">
+  <input type="search" id="q" placeholder="Cerca un titolo" aria-label="Cerca un titolo" autocomplete="off">
+  <select id="store" aria-label="Store"><option value="">Tutti gli store</option></select>
+  <select id="sort" aria-label="Ordinamento">
+    <option value="name">Titolo A–Z</option>
+    <option value="new">Più recenti</option>
+    <option value="old">Meno recenti</option>
+  </select>
+  <label class="toggle" id="gfnBox" hidden><input type="checkbox" id="gfn">GeForce NOW</label>
+</form>
+<nav class="letters" id="letters" aria-label="Vai alla lettera"></nav>
+</div>
+<main>
+  <p id="count" role="status"></p>
+  <ul id="grid"></ul>
+  <div id="more" aria-hidden="true"></div>
+  <div id="empty" hidden>Nessun titolo corrisponde ai filtri.<br><button type="button" id="reset">Azzera i filtri</button></div>
+</main>
+<button type="button" id="toTop" aria-label="Torna all'inizio" title="Torna all'inizio" hidden>
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg>
+</button>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+(function () {
+  'use strict';
+  var data = JSON.parse(document.getElementById('data').textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var PAGE = 120, view = [], shown = 0;
+  var fold = function (s) { return s.normalize('NFD').replace(/[\u0300-\u036f™®©]/g, '').toLowerCase(); };
+  var collator = new Intl.Collator('it', { numeric: true, sensitivity: 'base' });
+
+  var stores = new Map();
+  data.games.forEach(function (g) {
+    g.key = fold(g.n);
+    g.letter = /^[a-z]/.test(g.key) ? g.key[0].toUpperCase() : '0-9';
+    g.s.forEach(function (s) { stores.set(s, (stores.get(s) || 0) + 1); });
+  });
+  Array.from(stores.keys()).sort(collator.compare).forEach(function (s) {
+    $('store').add(new Option(s + ' (' + stores.get(s) + ')', s));
+  });
+  $('gfnBox').hidden = !data.gfn;
+  var time = document.querySelector('time');
+  time.textContent = new Date(time.dateTime + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  function card(g) {
+    var li = el('li'), cover = el('div', 'cover'), hue = 0;
+    for (var i = 0; i < g.key.length; i++) hue = (hue * 31 + g.key.charCodeAt(i)) % 360;
+    cover.style.setProperty('--hue', hue);
+    // The default cover stays underneath: it shows while the image loads and if it never does.
+    var blank = $('blank').content.cloneNode(true);
+    blank.querySelector('span').textContent = g.n;
+    cover.append(blank);
+    if (g.c) {
+      var img = el('img');
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.alt = '';
+      img.onerror = function () { img.remove(); };
+      img.src = g.c;
+      cover.append(img);
+    }
+    li.append(cover, el('h2', '', g.n), el('p', 'meta', (g.y ? g.y + ' · ' : '') + g.s.join(', ')));
+    if (g.g) li.append(el('span', 'gfn', 'GeForce NOW'));
+    return li;
+  }
+
+  function more(upTo) {
+    var part = document.createDocumentFragment(), end = Math.min(Math.max(shown + PAGE, upTo || 0), view.length);
+    view.slice(shown, end).forEach(function (g) {
+      var li = card(g);
+      if (firsts[g.letter] === g) li.id = 'lettera-' + g.letter;
+      part.append(li);
+    });
+    shown = end;
+    $('grid').append(part);
+  }
+
+  // Letters lead somewhere only while the list is in alphabetical order.
+  var firsts = {};
+  var letters = ['0-9'].concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')).map(function (l) {
+    var a = el('a', '', l === '0-9' ? '#' : l);
+    if (l === '0-9') a.setAttribute('aria-label', 'Numeri e simboli');
+    // The card may not exist yet: create it, then let the browser follow the anchor.
+    a.addEventListener('click', function () { reach(l); });
+    $('letters').append(a);
+    return { letter: l, link: a };
+  });
+  function reach(letter) {
+    // Cards must stop just below the sticky bar, whose height depends on the screen.
+    document.documentElement.style.setProperty('--bar', document.querySelector('.bar').offsetHeight + 'px');
+    var index = view.indexOf(firsts[letter]);
+    if (index >= shown) { more(index + PAGE); watch(); }
+  }
+  function updateLetters(alphabetical) {
+    firsts = {};
+    $('letters').hidden = !alphabetical;
+    if (alphabetical) view.forEach(function (g) { firsts[g.letter] = firsts[g.letter] || g; });
+    letters.forEach(function (x) {
+      if (firsts[x.letter]) x.link.href = '#lettera-' + x.letter;
+      else x.link.removeAttribute('href');
+    });
+  }
+
+  function apply() {
+    var words = fold($('q').value).split(/\s+/).filter(Boolean);
+    var store = $('store').value, gfn = $('gfn').checked, sort = $('sort').value;
+    view = data.games.filter(function (g) {
+      return (!store || g.s.indexOf(store) >= 0) && (!gfn || g.g) &&
+        words.every(function (w) { return g.key.indexOf(w) >= 0; });
+    });
+    view.sort(function (a, b) {
+      if (sort !== 'name' && a.y !== b.y) {
+        // Games without a year always go last.
+        if (!a.y) return 1;
+        if (!b.y) return -1;
+        return sort === 'new' ? b.y - a.y : a.y - b.y;
+      }
+      return collator.compare(a.n, b.n);
+    });
+    updateLetters(sort === 'name');
+    shown = 0;
+    $('grid').replaceChildren();
+    $('count').textContent = view.length === data.games.length
+      ? view.length.toLocaleString('it-IT') + (view.length === 1 ? ' titolo' : ' titoli')
+      : view.length.toLocaleString('it-IT') + ' di ' + data.games.length.toLocaleString('it-IT') + ' titoli';
+    $('empty').hidden = view.length > 0;
+    more();
+    watch();
+    // New results start from the top, not from wherever the old list was scrolled.
+    var start = document.querySelector('header').offsetHeight;
+    if (scrollY > start) scrollTo(0, start);
+  }
+
+  // Re-observing makes the browser report again when the sentinel is still on screen.
+  var observer = new IntersectionObserver(function (entries) {
+    if (entries[0].isIntersecting && shown < view.length) { more(); watch(); }
+  }, { rootMargin: '1000px' });
+  function watch() { observer.disconnect(); observer.observe($('more')); }
+
+  $('q').addEventListener('input', apply);
+  ['store', 'sort', 'gfn'].forEach(function (id) { $(id).addEventListener('change', apply); });
+  $('reset').addEventListener('click', function () {
+    $('q').value = ''; $('store').value = ''; $('gfn').checked = false;
+    apply();
+  });
+  addEventListener('scroll', function () { $('toTop').hidden = scrollY < 600; }, { passive: true });
+  $('toTop').addEventListener('click', function () {
+    // Animating across hundreds of covers would take seconds.
+    var far = scrollY > innerHeight * 3 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scrollTo({ top: 0, behavior: far ? 'auto' : 'smooth' });
+  });
+
+  apply();
+  // Opened from a link to a letter.
+  var linked = /^#lettera-([A-Z]|0-9)$/.exec(location.hash);
+  if (linked && firsts[linked[1]]) {
+    reach(linked[1]);
+    requestAnimationFrame(function () { document.getElementById('lettera-' + linked[1]).scrollIntoView(); });
+  }
+})();
+</script>
+</body>
+</html>

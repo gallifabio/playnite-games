@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Media.Imaging;
+
+namespace LibraryHtmlExporter.Core
+{
+    /// <summary>Writes index.html and the local thumbnails.</summary>
+    public static class PageWriter
+    {
+        public const string PageName = "index.html";
+        public const string CoversFolder = "covers";
+        public const string Marker = "Playnite Library HTML Exporter";
+        private const int ThumbnailWidth = 300;
+        private static readonly Regex thumbnailName = new Regex(@"^[0-9a-f]{32}-[0-9a-f]{8}\.jpg$");
+        private static readonly UTF8Encoding utf8 = new UTF8Encoding(false);
+
+        [DataContract]
+        private class PageData
+        {
+            [DataMember(Name = "gfn", Order = 0)] public bool Gfn;
+            [DataMember(Name = "games", Order = 1)] public List<PageGame> Games;
+        }
+
+        [DataContract]
+        private class PageGame
+        {
+            [DataMember(Name = "n", Order = 0)] public string Name;
+            [DataMember(Name = "s", Order = 1)] public List<string> Stores;
+            [DataMember(Name = "y", Order = 2, EmitDefaultValue = false)] public int? Year;
+            [DataMember(Name = "g", Order = 3, EmitDefaultValue = false)] public bool Gfn;
+            [DataMember(Name = "c", Order = 4, EmitDefaultValue = false)] public string Cover;
+        }
+
+        /// <summary>Refuses to overwrite a page that this extension did not create.</summary>
+        public static void EnsureReplaceable(string folder)
+        {
+            var page = Path.Combine(folder, PageName);
+            if (File.Exists(page) && !File.ReadAllText(page).Contains(Marker))
+            {
+                throw new ExportException($"{page} esiste già e non è stato creato da questa estensione. Scegli un'altra cartella.");
+            }
+        }
+
+        /// <summary>Returns false when the page was already up to date.</summary>
+        public static bool WritePage(string folder, IEnumerable<GameGroup> groups, bool gfnAvailable, DateTime now)
+        {
+            var data = new PageData
+            {
+                Gfn = gfnAvailable,
+                Games = groups.Select(g => new PageGame
+                {
+                    Name = g.Name,
+                    Stores = g.Stores,
+                    Year = g.Year,
+                    Gfn = gfnAvailable && g.OnGeforceNow,
+                    Cover = g.Cover
+                }).ToList()
+            };
+
+            string json;
+            using (var stream = new MemoryStream())
+            {
+                new DataContractJsonSerializer(typeof(PageData)).WriteObject(stream, data);
+                // "<" is escaped so that no title can close the script element.
+                json = Encoding.UTF8.GetString(stream.ToArray()).Replace("<", "\\u003c");
+            }
+
+            var template = LoadTemplate();
+            var hash = Hash(template + json);
+            var path = Path.Combine(folder, PageName);
+            if (File.Exists(path) && File.ReadAllText(path).Contains($"content=\"{hash}\""))
+            {
+                return false;
+            }
+
+            // JSON goes last: a title containing a placeholder must stay as it is.
+            var html = template
+                .Replace("{{HASH}}", hash)
+                .Replace("{{DATE}}", now.ToString("yyyy-MM-dd"))
+                .Replace("{{DATA}}", json);
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, html, utf8);
+            File.Copy(temp, path, true);
+            File.Delete(temp);
+            return true;
+        }
+
+        /// <summary>Creates thumbnails for groups without a URL and removes the ones no longer used.</summary>
+        public static void WriteThumbnails(string folder, IEnumerable<GameGroup> groups, bool allowed, CancellationToken token)
+        {
+            var covers = Path.Combine(folder, CoversFolder);
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var group in allowed ? groups.Where(g => g.Cover == null) : Enumerable.Empty<GameGroup>())
+            {
+                foreach (var entry in group.Entries.Where(e => e.CoverFile != null && File.Exists(e.CoverFile)))
+                {
+                    token.ThrowIfCancellationRequested();
+                    var name = $"{entry.Id:N}-{Hash(entry.CoverKey ?? string.Empty).Substring(0, 8)}.jpg";
+                    var target = Path.Combine(covers, name);
+                    if (!File.Exists(target) && !TryCreateThumbnail(entry.CoverFile, target))
+                    {
+                        continue;
+                    }
+
+                    used.Add(name);
+                    group.Cover = CoversFolder + "/" + name;
+                    break;
+                }
+            }
+
+            foreach (var file in ThumbnailFiles(folder).Where(f => !used.Contains(Path.GetFileName(f))))
+            {
+                File.Delete(file);
+            }
+        }
+
+        /// <summary>Only files named by this class: anything else in the folder belongs to the user.</summary>
+        public static List<string> ThumbnailFiles(string folder)
+        {
+            var covers = Path.Combine(folder, CoversFolder);
+            return Directory.Exists(covers)
+                ? Directory.GetFiles(covers, "*.jpg").Where(f => thumbnailName.IsMatch(Path.GetFileName(f))).ToList()
+                : new List<string>();
+        }
+
+        private static bool TryCreateThumbnail(string source, string target)
+        {
+            try
+            {
+                var image = new BitmapImage();
+                using (var stream = File.OpenRead(source))
+                {
+                    image.BeginInit();
+                    image.CacheOption = BitmapCacheOption.OnLoad;
+                    image.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+                    image.DecodePixelWidth = ThumbnailWidth;
+                    image.StreamSource = stream;
+                    image.EndInit();
+                    image.Freeze();
+                }
+
+                var encoder = new JpegBitmapEncoder { QualityLevel = 80 };
+                encoder.Frames.Add(BitmapFrame.Create(image));
+                using (var memory = new MemoryStream())
+                {
+                    encoder.Save(memory);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    File.WriteAllBytes(target, memory.ToArray());
+                }
+
+                return true;
+            }
+            catch (Exception e) when (e is NotSupportedException || e is FileFormatException || e is ArgumentException ||
+                e is OverflowException || e is System.Runtime.InteropServices.COMException)
+            {
+                // Unreadable image: the page shows the title instead.
+                return false;
+            }
+        }
+
+        private static string LoadTemplate()
+        {
+            using (var stream = typeof(PageWriter).Assembly.GetManifestResourceStream("template.html"))
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                return reader.ReadToEnd();
+            }
+        }
+
+        private static string Hash(string text)
+        {
+            using (var sha = SHA256.Create())
+            {
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").ToLowerInvariant();
+            }
+        }
+    }
+
+    /// <summary>An expected failure whose message is shown to the user.</summary>
+    public class ExportException : Exception
+    {
+        public ExportException(string message) : base(message)
+        {
+        }
+    }
+}

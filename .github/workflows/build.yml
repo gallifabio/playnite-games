@@ -1,0 +1,50 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # The tests run .NET Framework and WPF, which Linux containers cannot execute.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: dotnet build tests/LibraryHtmlExporter.Tests.csproj -c Release
+      - run: tests/bin/Release/LibraryHtmlExporter.Tests.exe
+
+  package:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        run: grep -qx "Version: ${GITHUB_REF_NAME#v}" src/extension.yaml
+      - run: docker build --output dist .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pext
+          path: dist/*.pext
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pext
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.pext --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
