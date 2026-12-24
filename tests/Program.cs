@@ -51,6 +51,7 @@ internal static class Program
             Thumbnails(root);
             GitPublishing(root);
             SettingsView(root);
+            AutomaticExport(root);
             if (args.Contains("--online")) Online(root);
         }
         finally
@@ -289,6 +290,7 @@ internal static class Program
         {
             var call = (IMethodCallMessage)msg;
             values.TryGetValue(call.MethodName, out var value);
+            if (value is Func<object[], object> method) value = method(call.Args);
             return new ReturnMessage(value, null, 0, call.LogicalCallContext, call);
         }
     }
@@ -329,6 +331,65 @@ internal static class Program
         Check(vm.Settings.AutoExport, "view keeps the automatic mode");
         vm.CancelEdit();
         Check(!vm.Settings.AutoExport && vm.Settings.OutputFolder == "", "cancel restores the settings");
+    }
+
+    private static void AutomaticExport(string root)
+    {
+        var data = Directory.CreateDirectory(Path.Combine(root, "auto-data")).FullName;
+        var output = Path.Combine(root, "auto");
+        var games = new List<Game> { new Game("Portal 2") };
+        // Like Playnite, ignores a notification whose id is already listed.
+        var shown = new List<NotificationMessage>();
+        var added = 0;
+        var api = Fake<IPlayniteAPI>.Create(new Dictionary<string, object>
+        {
+            ["get_Paths"] = Fake<IPlaynitePathsAPI>.Create(new Dictionary<string, object> { ["get_ExtensionsDataPath"] = data }),
+            ["get_Addons"] = Fake<IAddons>.Create(new Dictionary<string, object> { ["get_Plugins"] = new List<Playnite.SDK.Plugins.Plugin>() }),
+            ["get_MainView"] = Fake<IMainViewAPI>.Create(new Dictionary<string, object> { ["get_UIDispatcher"] = System.Windows.Threading.Dispatcher.CurrentDispatcher }),
+            ["get_Database"] = Fake<IGameDatabaseAPI>.Create(new Dictionary<string, object>
+            {
+                ["get_Games"] = Fake<IItemCollection<Game>>.Create(new Dictionary<string, object> { ["GetEnumerator"] = new Func<object[], object>(_ => games.GetEnumerator()) })
+            }),
+            ["get_Notifications"] = Fake<INotificationsAPI>.Create(new Dictionary<string, object>
+            {
+                ["Remove"] = new Func<object[], object>(a => { shown.RemoveAll(n => n.Id == (string)a[0]); return null; }),
+                ["Add"] = new Func<object[], object>(a =>
+                {
+                    var message = (NotificationMessage)a[0];
+                    if (shown.All(n => n.Id != message.Id)) { shown.Add(message); added++; }
+                    return null;
+                })
+            })
+        });
+        var plugin = new LibraryHtmlExporterPlugin(api);
+        typeof(LibraryHtmlExporterPlugin).GetField("quietPeriod", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(plugin, TimeSpan.FromMilliseconds(200));
+        var settings = ((ExporterSettingsViewModel)plugin.GetSettings(false)).Settings;
+        settings.OutputFolder = output;
+        settings.CoverMode = CoverMode.LocalOnly;
+
+        Func<int, NotificationMessage> update = seconds =>
+        {
+            var before = added;
+            plugin.OnLibraryUpdated(null);
+            for (var watch = Stopwatch.StartNew(); added == before && watch.Elapsed.TotalSeconds < seconds; Thread.Sleep(20))
+            {
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+
+            return added > before ? shown.Single() : null;
+        };
+
+        Check(update(1) == null && !Directory.Exists(output), "no automatic export in manual mode");
+        settings.AutoExport = true;
+        var first = update(20);
+        Check(first?.Type == NotificationType.Info && first.Text.Contains("Esportati 1 titoli") && File.Exists(Path.Combine(output, "index.html")), "automatic export is notified");
+        var second = update(20);
+        Check(second?.Type == NotificationType.Info && second.Text.Contains("Pagina già aggiornata"), "an export without changes is notified too");
+        File.WriteAllText(Path.Combine(output, "index.html"), "mine");
+        Check(update(20)?.Type == NotificationType.Error, "a failed export replaces the notification with the error");
+        File.Delete(Path.Combine(output, "index.html"));
+        Check(update(20)?.Type == NotificationType.Info, "the next success replaces the error");
     }
 
     private static void Online(string root)

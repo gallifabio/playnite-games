@@ -41,7 +41,7 @@ The first export can take a while because it looks up a cover for every game. Re
 | Setting | Italian label | Default | Notes |
 |---|---|---|---|
 | Export folder | Cartella di esportazione | empty | Required |
-| When to export | Quando esportare | manual | Automatic mode runs after a library update, once the database has been quiet for 15 seconds, so that other extensions can finish |
+| When to export | Quando esportare | manual | Automatic mode runs after a library update, once the database has been quiet for 15 seconds, so that other extensions can finish. The result is shown in the Playnite notifications, even when nothing has changed |
 | Covers | Copertine | online links, local thumbnail if missing | Can also use only links or only local thumbnails |
 | Check cover links | Ricontrolla i link delle copertine… | off | Checks every link at each export and replaces the broken ones. Slower |
 | Hidden games | Includi i giochi nascosti | off | |

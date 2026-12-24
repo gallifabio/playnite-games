@@ -21,7 +21,7 @@ namespace LibraryHtmlExporter
 
         // Other extensions (GeForce NOW included) react to the same event in no fixed order:
         // wait until the database has been quiet for a while.
-        private static readonly TimeSpan quietPeriod = TimeSpan.FromSeconds(15);
+        private readonly TimeSpan quietPeriod = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan maxWait = TimeSpan.FromMinutes(5);
 
         private readonly ExporterSettingsViewModel settings;
@@ -60,8 +60,11 @@ namespace LibraryHtmlExporter
         {
             if (!settings.Settings.AutoExport)
             {
+                logger.Info("Library updated: automatic export is off");
                 return;
             }
+
+            logger.Info($"Library updated: automatic export starts when the database has been quiet for {quietPeriod.TotalSeconds:0} seconds");
 
             pendingAuto?.Cancel();
             pendingAuto = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
@@ -82,20 +85,32 @@ namespace LibraryHtmlExporter
                     await Task.Delay(remaining, token).ConfigureAwait(false);
                 }
 
+                logger.Info("Automatic export started");
                 var message = await ExportAsync(null, token).ConfigureAwait(false);
-                logger.Info(message);
-                PlayniteApi.MainView.UIDispatcher.Invoke(() => PlayniteApi.Notifications.Remove(NotificationId));
+                logger.Info("Automatic export completed: " + message);
+                Notify(message, NotificationType.Info, OpenPage);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                // Playnite is closing, or a newer update took over.
+                logger.Info("Automatic export cancelled: Playnite is closing or the library was updated again");
             }
             catch (Exception e)
             {
                 logger.Error(e, "Automatic export failed");
-                PlayniteApi.MainView.UIDispatcher.Invoke(() => PlayniteApi.Notifications.Add(
-                    new NotificationMessage(NotificationId, $"{Title}: {e.Message}", NotificationType.Error, () => OpenSettingsView())));
+                Notify(e.Message, NotificationType.Error, () => OpenSettingsView());
             }
+        }
+
+        /// <summary>Shows the result of the last automatic export. The time tells it apart from the previous one.</summary>
+        private void Notify(string message, NotificationType type, Action onClick)
+        {
+            var text = $"{Title} ({DateTime.Now:HH:mm}): {message}";
+            PlayniteApi.MainView.UIDispatcher.Invoke(() =>
+            {
+                // Playnite ignores a new notification while one with the same id is still listed.
+                PlayniteApi.Notifications.Remove(NotificationId);
+                PlayniteApi.Notifications.Add(new NotificationMessage(NotificationId, text, type, onClick));
+            });
         }
 
         public override IEnumerable<MainMenuItem> GetMainMenuItems(GetMainMenuItemsArgs args)
@@ -144,6 +159,7 @@ namespace LibraryHtmlExporter
             }
             else if (message != null)
             {
+                logger.Info("Manual export completed: " + message);
                 PlayniteApi.Dialogs.ShowMessage(message, Title);
             }
         }

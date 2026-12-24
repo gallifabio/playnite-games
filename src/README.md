@@ -241,8 +241,8 @@ Each command has a 5-minute limit and is stopped if the export is cancelled. `GI
 ## Error handling
 
 - Throw `ExportException` for expected failures. Its message is shown to the user, so write it for them.
-- Manual exports show errors in a dialog. Automatic exports show a Playnite notification that opens the settings, removed by the next successful automatic export.
-- All failures are written to Playnite's extension log, `extensions.log`.
+- Manual exports show errors in a dialog. Automatic exports always end with a Playnite notification: the result, which opens the page when clicked, or the error, which opens the settings. Each one replaces the previous one; `Notify` removes it first because Playnite ignores a notification whose ID is already listed.
+- Failures are written to Playnite's extension log, `extensions.log`, together with the steps of an automatic export (update received, started, completed or cancelled) and the result of manual ones. If "Library updated" is missing, Playnite did not raise the event: at startup it updates the library only as often as its own settings say.
 - A failing metadata extension is logged and skipped; it never stops the export.
 - An unreadable cover file is skipped and the page shows the default cover.
 
@@ -296,7 +296,7 @@ tests\bin\Release\LibraryHtmlExporter.Tests.exe
 | `--online` | Also checks real Steam covers and writes a sample page |
 | `--keep <folder>` | Keeps the generated files, including `demo\index.html` (with `--online`) and `settings.png`, a picture of the settings view. Use a short path: Git object names can exceed the Windows path limit |
 
-Git tests use local repositories only. Playnite interfaces are replaced by a small `RealProxy` stand-in, so Playnite is not required. The parts that need a running Playnite are not covered: `PlayniteLibraryReader`, menus, events and dialogs. Check those by hand.
+Git tests use local repositories only. Playnite interfaces are replaced by a small `RealProxy` stand-in, so Playnite is not required. The parts that need a running Playnite are not covered: most of `PlayniteLibraryReader`, menus and dialogs. Check those by hand. The automatic export is tested with a fake API and a shorter quiet period.
 
 ### Continuous integration
 
