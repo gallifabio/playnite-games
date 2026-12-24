@@ -16,6 +16,8 @@ namespace LibraryHtmlExporter.Core
     public static class PageWriter
     {
         public const string PageName = "index.html";
+        /// <summary>Loaded by the page only when a card is opened. A script, not JSON: pages opened from disk cannot fetch.</summary>
+        public const string DetailsName = "library-details.js";
         public const string CoversFolder = "covers";
         public const string Marker = "Playnite Library HTML Exporter";
         private const int ThumbnailWidth = 300;
@@ -39,18 +41,28 @@ namespace LibraryHtmlExporter.Core
             [DataMember(Name = "c", Order = 4, EmitDefaultValue = false)] public string Cover;
         }
 
+        [DataContract]
+        private class PageDetail
+        {
+            [DataMember(Name = "l", Order = 0)] public List<string> Links;
+            [DataMember(Name = "g", Order = 1)] public List<string> Genres;
+            [DataMember(Name = "d", Order = 2, EmitDefaultValue = false)] public string Description;
+        }
+
         /// <summary>Refuses to overwrite a page that this extension did not create.</summary>
         public static void EnsureReplaceable(string folder)
         {
-            var page = Path.Combine(folder, PageName);
-            if (File.Exists(page) && !File.ReadAllText(page).Contains(Marker))
+            foreach (var path in new[] { PageName, DetailsName }.Select(n => Path.Combine(folder, n)))
             {
-                throw new ExportException($"{page} esiste già e non è stato creato da questa estensione. Scegli un'altra cartella.");
+                if (File.Exists(path) && !File.ReadAllText(path).Contains(Marker))
+                {
+                    throw new ExportException($"{path} esiste già e non è stato creato da questa estensione. Scegli un'altra cartella.");
+                }
             }
         }
 
         /// <summary>Returns false when the page was already up to date.</summary>
-        public static bool WritePage(string folder, IEnumerable<GameGroup> groups, bool gfnAvailable, DateTime now)
+        public static bool WritePage(string folder, IList<GameGroup> groups, bool gfnAvailable, DateTime now)
         {
             var data = new PageData
             {
@@ -65,32 +77,58 @@ namespace LibraryHtmlExporter.Core
                 }).ToList()
             };
 
-            string json;
-            using (var stream = new MemoryStream())
+            // Keyed by title and year, so that a cached page never shows the details of another game.
+            var details = new Dictionary<string, PageDetail>();
+            foreach (var g in groups)
             {
-                new DataContractJsonSerializer(typeof(PageData)).WriteObject(stream, data);
-                // "<" is escaped so that no title can close the script element.
-                json = Encoding.UTF8.GetString(stream.ToArray()).Replace("<", "\\u003c");
+                details[g.Name + "|" + g.Year] = new PageDetail { Links = g.StoreUrls, Genres = g.Genres, Description = g.Description };
+            }
+
+            var json = ToJson(data);
+            var script = $"/* {Marker} */\nwindow.libraryDetails = {ToJson(details)};\n";
+            var detailsPath = Path.Combine(folder, DetailsName);
+            var detailsChanged = !File.Exists(detailsPath) || File.ReadAllText(detailsPath) != script;
+            if (detailsChanged)
+            {
+                Write(detailsPath, script);
             }
 
             var template = LoadTemplate();
-            var hash = Hash(template + json);
+            var detailsHash = Hash(script).Substring(0, 12);
+            var hash = Hash(template + json + detailsHash);
             var path = Path.Combine(folder, PageName);
             if (File.Exists(path) && File.ReadAllText(path).Contains($"content=\"{hash}\""))
             {
-                return false;
+                return detailsChanged;
             }
 
             // JSON goes last: a title containing a placeholder must stay as it is.
             var html = template
                 .Replace("{{HASH}}", hash)
+                .Replace("{{DETAILS}}", detailsHash)
                 .Replace("{{DATE}}", now.ToString("yyyy-MM-dd"))
                 .Replace("{{DATA}}", json);
+            Write(path, html);
+            return true;
+        }
+
+        private static string ToJson(object value)
+        {
+            using (var stream = new MemoryStream())
+            {
+                new DataContractJsonSerializer(value.GetType(), new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true })
+                    .WriteObject(stream, value);
+                // "<" is escaped so that no title can close the script element.
+                return Encoding.UTF8.GetString(stream.ToArray()).Replace("<", "\\u003c");
+            }
+        }
+
+        private static void Write(string path, string text)
+        {
             var temp = path + ".tmp";
-            File.WriteAllText(temp, html, utf8);
+            File.WriteAllText(temp, text, utf8);
             File.Copy(temp, path, true);
             File.Delete(temp);
-            return true;
         }
 
         /// <summary>Creates thumbnails for groups without a URL and removes the ones no longer used.</summary>

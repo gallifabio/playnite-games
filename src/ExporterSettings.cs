@@ -18,6 +18,7 @@ namespace LibraryHtmlExporter
         private string outputFolder = string.Empty;
         private bool autoExport = false;
         private bool includeHidden = false;
+        private bool includeDescriptions = true;
         private CoverMode coverMode = CoverMode.OnlineThenLocal;
         private bool recheckCovers = false;
         private int maxYearGap = 3;
@@ -33,6 +34,7 @@ namespace LibraryHtmlExporter
         public bool ManualExport { get => !AutoExport; set => AutoExport = !value; }
 
         public bool IncludeHidden { get => includeHidden; set => SetValue(ref includeHidden, value); }
+        public bool IncludeDescriptions { get => includeDescriptions; set => SetValue(ref includeDescriptions, value); }
         public CoverMode CoverMode { get => coverMode; set => SetValue(ref coverMode, value); }
         public bool RecheckCovers { get => recheckCovers; set => SetValue(ref recheckCovers, value); }
         public int MaxYearGap { get => maxYearGap; set => SetValue(ref maxYearGap, value); }
@@ -122,6 +124,7 @@ namespace LibraryHtmlExporter
             OutputFolder = s.OutputFolder,
             AutoExport = s.AutoExport,
             IncludeHidden = s.IncludeHidden,
+            IncludeDescriptions = s.IncludeDescriptions,
             CoverMode = s.CoverMode,
             RecheckCovers = s.RecheckCovers,
             MaxYearGap = s.MaxYearGap,

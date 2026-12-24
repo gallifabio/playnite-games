@@ -23,7 +23,8 @@
                 <TextBlock TextWrapping="Wrap" Text="Ricontrolla i link delle copertine a ogni esportazione e sostituisci quelli non funzionanti (più lento; se disattivato usa la cache)" />
             </CheckBox>
 
-            <CheckBox Content="Includi i giochi nascosti" IsChecked="{Binding Settings.IncludeHidden}" Margin="0,0,0,12" />
+            <CheckBox Content="Includi i giochi nascosti" IsChecked="{Binding Settings.IncludeHidden}" Margin="0,0,0,8" />
+            <CheckBox Content="Esporta le descrizioni dei giochi (file a parte, caricato solo aprendo una scheda)" IsChecked="{Binding Settings.IncludeDescriptions}" Margin="0,0,0,12" />
 
             <TextBlock TextWrapping="Wrap" Margin="0,0,0,4"
                        Text="Unisci i titoli uguali presenti su più store se gli anni di uscita differiscono al massimo di (anni):" />

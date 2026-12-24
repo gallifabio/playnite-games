@@ -26,16 +26,16 @@ namespace LibraryHtmlExporter
 
         public bool GeforceNowInstalled => api.Addons.Plugins.Any(p => p.Id == GeforceNowPluginId);
 
-        public List<GameEntry> Read(bool includeHidden)
+        public List<GameEntry> Read(bool includeHidden, bool includeDescriptions)
         {
             var libraries = api.Addons.Plugins.OfType<LibraryPlugin>().GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Name);
             return api.Database.Games
                 .Where(g => (includeHidden || !g.Hidden) && !string.IsNullOrWhiteSpace(g.Name))
-                .Select(g => ToEntry(g, libraries))
+                .Select(g => ToEntry(g, libraries, includeDescriptions))
                 .ToList();
         }
 
-        private GameEntry ToEntry(Game game, Dictionary<Guid, string> libraries)
+        private GameEntry ToEntry(Game game, Dictionary<Guid, string> libraries, bool includeDescription)
         {
             var store = game.Source?.Name;
             if (string.IsNullOrWhiteSpace(store) && !libraries.TryGetValue(game.PluginId, out store))
@@ -52,8 +52,12 @@ namespace LibraryHtmlExporter
                 OnGeforceNow = GameGrouper.IsGeforceNow(store) || game.Features?.Any(f => GameGrouper.IsGeforceNow(f.Name)) == true,
                 CoverKey = game.CoverImage ?? string.Empty,
                 SteamAppId = SteamAppId(game),
+                Genres = game.Genres?.Select(g => g.Name).Where(n => !string.IsNullOrWhiteSpace(n))
+                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList() ?? new List<string>(),
+                Description = includeDescription ? DescriptionText.FromHtml(game.Description) : null,
                 Source = game
             };
+            entry.StoreUrl = StoreLinks.Find(entry.Store, game.Name, entry.SteamAppId, game.Links?.Select(l => l?.Url));
 
             if (!string.IsNullOrEmpty(game.CoverImage))
             {

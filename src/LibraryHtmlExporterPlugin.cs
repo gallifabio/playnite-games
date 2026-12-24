@@ -178,7 +178,7 @@ namespace LibraryHtmlExporter
                 PageWriter.EnsureReplaceable(options.OutputFolder);
 
                 var reader = new PlayniteLibraryReader(PlayniteApi);
-                var groups = GameGrouper.Group(reader.Read(options.IncludeHidden), options.MaxYearGap);
+                var groups = GameGrouper.Group(reader.Read(options.IncludeHidden, options.IncludeDescriptions), options.MaxYearGap);
                 if (progress != null)
                 {
                     progress.ProgressMaxValue = groups.Count;

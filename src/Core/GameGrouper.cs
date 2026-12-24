@@ -65,10 +65,14 @@ namespace LibraryHtmlExporter.Core
 
             // GeForce NOW is a streaming service, and "no store" is not informative next to a real one.
             var realStores = stores.Where(s => !IsGeforceNow(s) && s != NoStore).ToList();
+            var shown = realStores.Count > 0 ? realStores : stores;
             return new GameGroup
             {
                 Name = ordered[0].Name.Trim(),
-                Stores = realStores.Count > 0 ? realStores : stores,
+                Stores = shown,
+                StoreUrls = shown.Select(s => ordered.First(e => string.Equals(e.Store, s, StringComparison.OrdinalIgnoreCase)).StoreUrl).ToList(),
+                Genres = ordered.Select(e => e.Genres).FirstOrDefault(g => g.Count > 0) ?? new List<string>(),
+                Description = ordered.Select(e => e.Description).FirstOrDefault(d => d != null),
                 Year = entries.Min(e => e.Year),
                 OnGeforceNow = entries.Any(e => e.OnGeforceNow),
                 Entries = ordered

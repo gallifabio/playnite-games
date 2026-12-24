@@ -87,7 +87,7 @@ namespace LibraryHtmlExporter.Core
             CopyExport(exportFolder, target);
 
             var prefix = subfolder.Length > 0 ? subfolder + "/" : string.Empty;
-            Git(token, false, "add", "-A", "-f", "--", prefix + PageWriter.PageName);
+            Git(token, false, "add", "-A", "-f", "--", prefix + PageWriter.PageName, prefix + PageWriter.DetailsName);
             var covers = prefix + PageWriter.CoversFolder;
             if (PageWriter.ThumbnailFiles(target).Count > 0 || Git(token, false, "ls-files", "--", covers).Output.Length > 0)
             {
@@ -106,7 +106,11 @@ namespace LibraryHtmlExporter.Core
 
         private static void CopyExport(string source, string target)
         {
-            File.Copy(Path.Combine(source, PageWriter.PageName), Path.Combine(target, PageWriter.PageName), true);
+            foreach (var name in new[] { PageWriter.PageName, PageWriter.DetailsName })
+            {
+                File.Copy(Path.Combine(source, name), Path.Combine(target, name), true);
+            }
+
             foreach (var old in PageWriter.ThumbnailFiles(target))
             {
                 File.Delete(old);

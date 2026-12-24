@@ -45,6 +45,7 @@ internal static class Program
         {
             Grouping();
             Validation();
+            Details();
             Covers(root);
             Page(root);
             Thumbnails(root);
@@ -93,6 +94,25 @@ internal static class Program
         Check(CoverResolver.Optimize("http://images.igdb.com/igdb/image/upload/t_1080p/a.jpg") == "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/a.jpg", "IGDB image size reduced");
     }
 
+    private static void Details()
+    {
+        Func<string, string[], string> url = (store, links) => StoreLinks.Find(store, "Tom & Co™", store.StartsWith("Steam") ? "620" : null, links);
+        var all = new[] { "https://www.gog.com/forum/x", "https://www.gog.com/en/game/toem", "https://store.epicgames.com/en-US/p/zoeti-3ccef9", "https://www.xbox.com/en-us/games/store/toem/9N7ZCLLR01B3", "javascript:alert(1)" };
+        Check(url("Steam", all) == "https://store.steampowered.com/app/620/" && url("GOG", all) == all[1] && url("Epic", all) == all[2] && url("Xbox", all) == all[3], "store pages come from the game links");
+        Check(url("Epic", null) == "https://store.epicgames.com/browse?q=Tom%20%26%20Co", "missing store page falls back to a search");
+        Check(url("Negozio", all) == null && url("Senza store", all) == null, "unknown stores have no link");
+
+        Check(DescriptionText.FromHtml("<p>Uno &amp; <b>due</b></p><script>x()</script><ul><li>A</li><li>B</li></ul><br/>Fine") == "Uno & due\n• A\n• B\nFine", "description becomes multiline text");
+        Check(DescriptionText.FromHtml("<p> </p>") == null, "empty description is ignored");
+        var cut = DescriptionText.FromHtml(string.Concat(Enumerable.Repeat("Una frase intera. ", 200)));
+        Check(cut.Length <= DescriptionText.MaxLength + 2 && cut.EndsWith("intera.\n…"), "long description is cut at a sentence");
+
+        var a = E("Hades", "Steam", 2020, steam: "1145360"); a.StoreUrl = "s";
+        var b = E("Hades", "Epic", 2020); b.StoreUrl = "e"; b.Description = "testo"; b.Genres.Add("Azione");
+        var g = GameGrouper.Group(new[] { a, b }, 3).Single();
+        Check(g.Stores.SequenceEqual(new[] { "Epic", "Steam" }) && g.StoreUrls.SequenceEqual(new[] { "e", "s" }) && g.Description == "testo" && g.Genres.Single() == "Azione", "merged game keeps every store link and the details");
+    }
+
     private static void Covers(string root)
     {
         var path = Path.Combine(root, "cache", "covers.json");
@@ -139,9 +159,17 @@ internal static class Program
         var html = File.ReadAllText(Path.Combine(dir, "index.html"));
         Check(!html.Contains("<script>alert") && html.Contains("{{DATE}}\""), "titles cannot inject markup or placeholders");
         Check(!PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 5)), "unchanged library leaves the page alone");
+        var details = Path.Combine(dir, PageWriter.DetailsName);
+        groups[0].Description = "nuova";
+        Check(PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 5)) && File.ReadAllText(details).Contains("nuova") && File.ReadAllText(Path.Combine(dir, "index.html")) != html, "changed details update file and page");
+        Check(!html.Contains("{{DETAILS}}"), "page points to its details");
         Check(PageWriter.WritePage(dir, groups, false, new DateTime(2026, 5, 5)), "changed data rewrites the page");
         File.WriteAllText(Path.Combine(dir, "index.html"), "my site");
         Check(Throws<ExportException>(() => PageWriter.EnsureReplaceable(dir)), "someone else's index.html is not overwritten");
+        File.Delete(Path.Combine(dir, "index.html"));
+        PageWriter.EnsureReplaceable(dir);
+        File.WriteAllText(details, "mine");
+        Check(Throws<ExportException>(() => PageWriter.EnsureReplaceable(dir)), "someone else's details file is not overwritten");
     }
 
     private static string MakeImage(string path, int w, int h)
@@ -201,7 +229,7 @@ internal static class Program
         Func<string, string, GitPublisher> make = (b, s) => new GitPublisher(Path.Combine(root, "clone"), remote, b, s);
 
         Check(make("", "").Publish(export, 1, CancellationToken.None), "first push to an empty repository");
-        Check(Git(remote, "ls-tree -r --name-only main") == "index.html", "page is on the default branch");
+        Check(Git(remote, "ls-tree -r --name-only main") == "index.html\nlibrary-details.js", "page is on the default branch");
         Check(!make("", "").Publish(export, 1, CancellationToken.None), "no commit without changes");
 
         var other = Path.Combine(root, "other");
@@ -219,7 +247,7 @@ internal static class Program
         make("", "").Publish(export, 1, CancellationToken.None);
         Check(!Git(remote, "ls-tree -r --name-only main").Contains("covers/"), "removed thumbnails leave the repository");
         Check(make("gh-pages", "docs/games").Publish(export, 1, CancellationToken.None) &&
-            Git(remote, "ls-tree -r --name-only gh-pages") == "docs/games/index.html", "new branch and subfolder");
+            Git(remote, "ls-tree -r --name-only gh-pages") == "docs/games/index.html\ndocs/games/library-details.js", "new branch and subfolder");
         Check(Throws<ExportException>(() => new GitPublisher(Path.Combine(root, "clone2"), Path.Combine(root, "nowhere"), "", "").Publish(export, 1, CancellationToken.None)), "git failure is reported");
     }
 

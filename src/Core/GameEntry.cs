@@ -18,6 +18,11 @@ namespace LibraryHtmlExporter.Core
         /// <summary>Cover URL when Playnite itself stores a link instead of a file.</summary>
         public string CoverUrl;
         public string SteamAppId;
+        public List<string> Genres = new List<string>();
+        /// <summary>Plain text, or null.</summary>
+        public string Description;
+        /// <summary>Page of the game on its store, or null.</summary>
+        public string StoreUrl;
         /// <summary>Original Playnite object, used only to query metadata providers.</summary>
         public object Source;
     }
@@ -30,6 +35,10 @@ namespace LibraryHtmlExporter.Core
         public int? Year;
         public bool OnGeforceNow;
         public string Cover;
+        /// <summary>One per store, in the same order; null when unknown.</summary>
+        public List<string> StoreUrls = new List<string>();
+        public List<string> Genres = new List<string>();
+        public string Description;
         public List<GameEntry> Entries = new List<GameEntry>();
     }
 }
