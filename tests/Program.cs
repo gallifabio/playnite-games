@@ -91,6 +91,7 @@ internal static class Program
         Func<string, string, string, bool> ok = (u, b, s) => GitPublisher.ValidateTarget(u, b, s).Count == 0;
         Check(ok("https://github.com/u/r.git", "", "") && ok("git@github.com:u/r.git", "gh-pages", "docs/games"), "valid repositories accepted");
         Check(!ok("--upload-pack=x", "", "") && !ok("https://u:tok@github.com/u/r", "", "") && !ok("", "", ""), "bad URLs refused");
+        Check(!ok("https://ghp_token@github.com/u/r", "", "") && ok("ssh://git@github.com/u/r.git", "", ""), "a token without a user name is refused");
         Check(!ok("https://github.com/u/r", "-x", "") && !ok("https://github.com/u/r", "", "../x") && !ok("https://github.com/u/r", "", ".git"), "bad branch and folder refused");
         Check(CoverResolver.Optimize("http://images.igdb.com/igdb/image/upload/t_1080p/a.jpg") == "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/a.jpg", "IGDB image size reduced");
     }
@@ -150,6 +151,32 @@ internal static class Program
         var fourth = groups();
         new CoverResolver(offline, lookup, false, (u, t) => throw new HttpRequestException()).ResolveAsync(fourth, null, CancellationToken.None).Wait();
         Check(fourth.All(x => x.Cover == null) && !File.ReadAllText(offline).Contains("CoverKey"), "network errors are not cached");
+
+        var httpCache = Path.Combine(root, "cache", "http.json");
+        var warnings = new List<string>();
+        var requests = new List<string>();
+        Func<string, Func<string, bool>, string> own = (cover, alive) =>
+        {
+            warnings.Clear();
+            requests.Clear();
+            var gs = groups().Take(1).ToList();
+            gs[0].Entries[0].CoverUrl = gs[0].Entries[0].CoverKey = cover;
+            new CoverResolver(httpCache, lookup, false, (u, t) => { requests.Add(u); return Task.FromResult(alive(u)); }, warnings.Add).ResolveAsync(gs, null, CancellationToken.None).Wait();
+            return gs[0].Cover;
+        };
+        calls = 0;
+        Check(own("https://own/a", u => false) == "https://own/a" && requests.Count == 0, "an HTTPS cover is used as it is");
+        Check(own("http://own/b", u => true) == "https://own/b" && requests.Single() == "https://own/b" && warnings.Count == 0, "an HTTP cover is replaced by its HTTPS version");
+        Check(own("http://own/b", u => false) == "https://own/b" && requests.Count == 0, "the HTTPS version is cached");
+        Check(own("http://own/c", u => false) == null && warnings.Single().Contains("http://own/c") && calls == 0, "an HTTP cover without HTTPS is logged and left out");
+        Check(own("http://own/c", u => true) == null && requests.Count == 0 && warnings.Count == 1, "a missing HTTPS version is cached and still logged");
+        Check(own("http://own/d", u => throw new HttpRequestException()) == null && warnings.Count == 1 && !File.ReadAllText(httpCache).Contains("own\\/d"), "an HTTPS connection error is logged and not cached");
+
+        // Servers without HTTPS must not make the resolver believe it is offline.
+        var many = Enumerable.Range(1, 8).Select(i => new GameGroup { Name = "H" + i, Entries = { new GameEntry { Id = new Guid(i, 1, 0, new byte[8]), Name = "H" + i, CoverUrl = "http://plain/" + i, CoverKey = "http://plain/" + i } } }).ToList();
+        many.Add(new GameGroup { Name = "Z", Entries = { new GameEntry { Id = new Guid(9, 1, 0, new byte[8]), Name = "Z", CoverKey = "z" } } });
+        new CoverResolver(Path.Combine(root, "cache", "many.json"), lookup, false, (u, t) => u.Contains("plain") ? throw new HttpRequestException() : Task.FromResult(true)).ResolveAsync(many, null, CancellationToken.None).Wait();
+        Check(many.Take(8).All(x => x.Cover == null) && many[8].Cover == "https://img/Z", "servers without HTTPS do not stop the other lookups");
     }
 
     private static void Page(string root)
@@ -209,12 +236,20 @@ internal static class Program
         var broken = E("Broken", "GOG", 2000);
         broken.CoverFile = Path.Combine(root, "broken.png");
         File.WriteAllText(broken.CoverFile, "not an image");
-        var groups = GameGrouper.Group(new[] { entry, broken }, 3);
-        PageWriter.WriteThumbnails(dir, groups, true, CancellationToken.None);
+        var locked = E("Locked", "GOG", 2000);
+        locked.CoverFile = MakeImage(Path.Combine(root, "locked.png"), 30, 45);
+        var groups = GameGrouper.Group(new[] { entry, broken, locked }, 3);
+        var warnings = new List<string>();
+        using (File.Open(locked.CoverFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            PageWriter.WriteThumbnails(dir, groups, true, CancellationToken.None, warnings.Add);
+        }
+
         var local = groups.Single(g => g.Name == "Local");
         var file = Path.Combine(dir, local.Cover ?? "missing");
         Check(File.Exists(file) && BitmapFrame.Create(new Uri(file), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).PixelWidth == 300, "thumbnail created at 300 px");
         Check(groups.Single(g => g.Name == "Broken").Cover == null, "unreadable image is skipped");
+        Check(groups.Single(g => g.Name == "Locked").Cover == null && warnings.Count == 2 && warnings.Any(w => w.Contains("locked.png")) && warnings.Any(w => w.Contains("broken.png")), "locked file is skipped and both are logged");
         File.WriteAllText(Path.Combine(dir, "covers", "mine.jpg"), "x");
         PageWriter.WriteThumbnails(dir, new List<GameGroup>(), true, CancellationToken.None);
         Check(!File.Exists(file) && File.Exists(Path.Combine(dir, "covers", "mine.jpg")), "only own stale thumbnails are removed");

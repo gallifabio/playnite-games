@@ -149,7 +149,7 @@ namespace LibraryHtmlExporter.Core
         }
 
         /// <summary>Creates thumbnails for groups without a URL and removes the ones no longer used.</summary>
-        public static void WriteThumbnails(string folder, IEnumerable<GameGroup> groups, bool allowed, CancellationToken token)
+        public static void WriteThumbnails(string folder, IEnumerable<GameGroup> groups, bool allowed, CancellationToken token, Action<string> warn = null)
         {
             var covers = Path.Combine(folder, CoversFolder);
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -160,9 +160,18 @@ namespace LibraryHtmlExporter.Core
                     token.ThrowIfCancellationRequested();
                     var name = $"{entry.Id:N}-{Hash(entry.CoverKey ?? string.Empty).Substring(0, 8)}.jpg";
                     var target = Path.Combine(covers, name);
-                    if (!File.Exists(target) && !TryCreateThumbnail(entry.CoverFile, target))
+                    if (!File.Exists(target))
                     {
-                        continue;
+                        var thumbnail = TryCreateThumbnail(entry.CoverFile, out var error);
+                        if (thumbnail == null)
+                        {
+                            warn?.Invoke($"Cover file skipped: {entry.Name}, {entry.CoverFile}: {error}");
+                            continue;
+                        }
+
+                        // Outside the try: a failure to write the export must reach the user.
+                        Directory.CreateDirectory(covers);
+                        File.WriteAllBytes(target, thumbnail);
                     }
 
                     used.Add(name);
@@ -186,8 +195,10 @@ namespace LibraryHtmlExporter.Core
                 : new List<string>();
         }
 
-        private static bool TryCreateThumbnail(string source, string target)
+        /// <summary>Returns null and the reason when the image cannot be read.</summary>
+        private static byte[] TryCreateThumbnail(string source, out string error)
         {
+            error = null;
             try
             {
                 var image = new BitmapImage();
@@ -207,17 +218,16 @@ namespace LibraryHtmlExporter.Core
                 using (var memory = new MemoryStream())
                 {
                     encoder.Save(memory);
-                    Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    File.WriteAllBytes(target, memory.ToArray());
+                    return memory.ToArray();
                 }
-
-                return true;
             }
             catch (Exception e) when (e is NotSupportedException || e is FileFormatException || e is ArgumentException ||
-                e is OverflowException || e is System.Runtime.InteropServices.COMException)
+                e is OverflowException || e is System.Runtime.InteropServices.COMException ||
+                e is IOException || e is UnauthorizedAccessException)
             {
-                // Unreadable image: the page shows the title instead.
-                return false;
+                // Damaged, locked or protected file: the page shows the default cover instead.
+                error = e.Message;
+                return null;
             }
         }
 

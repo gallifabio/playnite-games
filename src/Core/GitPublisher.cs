@@ -39,9 +39,10 @@ namespace LibraryHtmlExporter.Core
             {
                 errors.Add("URL del repository non valido. Esempi: https://github.com/utente/repo.git oppure git@github.com:utente/repo.git");
             }
-            else if (isHttps && uri.UserInfo.Contains(":"))
+            else if (isHttps && uri.UserInfo.Length > 0)
             {
-                errors.Add("Non inserire password o token nell'URL del repository: usa le credenziali già configurate in git.");
+                // A token can stand alone before the "@", where it looks just like a user name.
+                errors.Add("Non inserire nome utente, password o token nell'URL del repository: usa le credenziali già configurate in git.");
             }
 
             if (branch.Length > 0 && (!Regex.IsMatch(branch, @"^[A-Za-z0-9_][A-Za-z0-9_./-]*$") || branch.Contains("..") || branch.EndsWith("/") || branch.EndsWith(".lock")))

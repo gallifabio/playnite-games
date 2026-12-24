@@ -202,7 +202,7 @@ namespace LibraryHtmlExporter
 
                 if (options.CoverMode != CoverMode.LocalOnly)
                 {
-                    var resolver = new CoverResolver(Path.Combine(GetPluginUserDataPath(), "covers.json"), reader.FindCoverUrls, options.RecheckCovers);
+                    var resolver = new CoverResolver(Path.Combine(GetPluginUserDataPath(), "covers.json"), reader.FindCoverUrls, options.RecheckCovers, warn: message => logger.Warn(message));
                     await resolver.ResolveAsync(groups, count =>
                     {
                         if (progress != null)
@@ -213,7 +213,7 @@ namespace LibraryHtmlExporter
                     }, token).ConfigureAwait(false);
                 }
 
-                PageWriter.WriteThumbnails(options.OutputFolder, groups, options.CoverMode != CoverMode.OnlineOnly, token);
+                PageWriter.WriteThumbnails(options.OutputFolder, groups, options.CoverMode != CoverMode.OnlineOnly, token, message => logger.Warn(message));
                 var changed = PageWriter.WritePage(options.OutputFolder, groups, reader.GeforceNowInstalled, DateTime.Now);
                 var message = changed ? $"Esportati {groups.Count} titoli." : $"Pagina già aggiornata ({groups.Count} titoli).";
 

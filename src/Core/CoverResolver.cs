@@ -32,6 +32,7 @@ namespace LibraryHtmlExporter.Core
         private readonly Func<GameEntry, IEnumerable<string>> providerLookup;
         private readonly bool recheck;
         private readonly Func<string, CancellationToken, Task<bool>> isImage;
+        private readonly Action<string> warn;
         private readonly Dictionary<string, CoverCacheItem> cache;
         private readonly object cacheLock = new object();
         private readonly SemaphoreSlim providerLock = new SemaphoreSlim(1);
@@ -41,12 +42,14 @@ namespace LibraryHtmlExporter.Core
             string cachePath,
             Func<GameEntry, IEnumerable<string>> providerLookup,
             bool recheck = false,
-            Func<string, CancellationToken, Task<bool>> isImage = null)
+            Func<string, CancellationToken, Task<bool>> isImage = null,
+            Action<string> warn = null)
         {
             this.cachePath = cachePath;
             this.providerLookup = providerLookup;
             this.recheck = recheck;
             this.isImage = isImage ?? IsImageAsync;
+            this.warn = warn;
             cache = LoadCache(cachePath);
         }
 
@@ -92,74 +95,96 @@ namespace LibraryHtmlExporter.Core
             foreach (var entry in group.Entries)
             {
                 token.ThrowIfCancellationRequested();
-                if (IsHttp(entry.CoverUrl))
-                {
-                    return entry.CoverUrl;
-                }
-
-                var key = entry.Id.ToString();
-                CoverCacheItem cached;
-                lock (cacheLock)
-                {
-                    cache.TryGetValue(key, out cached);
-                }
-
-                var known = cached != null && cached.CoverKey == entry.CoverKey ? cached : null;
-                if (known != null && (!recheck || Offline))
-                {
-                    if (known.Url != null)
-                    {
-                        return known.Url;
-                    }
-
-                    if (DateTime.UtcNow - known.CheckedUtc < NotFoundLifetime)
-                    {
-                        continue;
-                    }
-                }
-
-                if (Offline)
-                {
-                    continue;
-                }
-
-                var failed = false;
-                string url = null;
-                try
-                {
-                    // A link that still works is kept: only broken ones need a new search.
-                    url = known?.Url != null && await isImage(known.Url, token).ConfigureAwait(false)
-                        ? known.Url
-                        : await LookupAsync(entry, token).ConfigureAwait(false);
-                    Interlocked.Exchange(ref consecutiveFailures, 0);
-                }
-                catch (Exception e) when (!token.IsCancellationRequested && (e is HttpRequestException || e is OperationCanceledException))
-                {
-                    // No answer does not prove that the link is broken.
-                    failed = true;
-                    url = known?.Url;
-                    Interlocked.Increment(ref consecutiveFailures);
-                }
-
-                if (!failed)
-                {
-                    lock (cacheLock)
-                    {
-                        cache[key] = new CoverCacheItem { CoverKey = entry.CoverKey, Url = url, CheckedUtc = DateTime.UtcNow };
-                    }
-                }
-
+                var url = await ResolveEntryAsync(entry, token).ConfigureAwait(false);
                 if (url != null)
                 {
                     return url;
+                }
+
+                if (IsHttp(entry.CoverUrl))
+                {
+                    warn?.Invoke($"HTTP cover ignored, no working HTTPS version found: {entry.Name}, {entry.CoverUrl}");
                 }
             }
 
             return null;
         }
 
+        private async Task<string> ResolveEntryAsync(GameEntry entry, CancellationToken token)
+        {
+            if (IsHttp(entry.CoverUrl) && entry.CoverUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                return entry.CoverUrl;
+            }
+
+            var key = entry.Id.ToString();
+            CoverCacheItem cached;
+            lock (cacheLock)
+            {
+                cache.TryGetValue(key, out cached);
+            }
+
+            var known = cached != null && cached.CoverKey == entry.CoverKey ? cached : null;
+            if (known != null && (!recheck || Offline))
+            {
+                if (known.Url != null)
+                {
+                    return known.Url;
+                }
+
+                if (DateTime.UtcNow - known.CheckedUtc < NotFoundLifetime)
+                {
+                    return null;
+                }
+            }
+
+            if (Offline)
+            {
+                return null;
+            }
+
+            var failed = false;
+            string url = null;
+            try
+            {
+                // A link that still works is kept: only broken ones need a new search.
+                url = known?.Url != null && await isImage(known.Url, token).ConfigureAwait(false)
+                    ? known.Url
+                    : await LookupAsync(entry, token).ConfigureAwait(false);
+                Interlocked.Exchange(ref consecutiveFailures, 0);
+            }
+            catch (Exception e) when (!token.IsCancellationRequested && (e is HttpRequestException || e is OperationCanceledException))
+            {
+                // No answer does not prove that the link is broken.
+                failed = true;
+                url = known?.Url;
+                // A server without HTTPS gives an error too: it does not mean that we are offline.
+                if (!IsHttp(entry.CoverUrl))
+                {
+                    Interlocked.Increment(ref consecutiveFailures);
+                }
+            }
+
+            if (!failed)
+            {
+                lock (cacheLock)
+                {
+                    cache[key] = new CoverCacheItem { CoverKey = entry.CoverKey, Url = url, CheckedUtc = DateTime.UtcNow };
+                }
+            }
+
+            return url;
+        }
+
         private async Task<string> LookupAsync(GameEntry entry, CancellationToken token)
         {
+            // The user chose this cover: use its HTTPS version or none, not another image.
+            if (IsHttp(entry.CoverUrl))
+            {
+                var secure = Optimize(entry.CoverUrl);
+                return await isImage(secure, token).ConfigureAwait(false) ? secure : null;
+            }
+
             if (!string.IsNullOrEmpty(entry.SteamAppId))
             {
                 var steam = $"https://cdn.cloudflare.steamstatic.com/steam/apps/{entry.SteamAppId}/library_600x900.jpg";

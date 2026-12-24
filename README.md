@@ -61,7 +61,7 @@ ssh -T git@github.com
 
 The name and email appear in the public history. GitHub offers a [noreply address](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address) if you prefer not to show yours.
 
-1. In the extension settings, enable **Esegui commit e push dopo ogni esportazione** and enter the repository URL (HTTPS or SSH).
+1. In the extension settings, enable **Esegui commit e push dopo ogni esportazione** and enter the repository URL (HTTPS or SSH), without user name, password or token.
 2. Set the branch. If the repository also contains other files, use a separate branch such as `gh-pages`; the extension creates it if needed. If left empty, the default branch is used.
 3. Leave the folder empty to publish in the root of the branch, or enter one, for example `docs`.
 4. Export once.
@@ -76,8 +76,8 @@ A commit is created only when something has changed. The extension never force-p
 
 - **Merging.** Titles are compared ignoring case, accents, punctuation and symbols. Different editions, such as "Control" and "Control Ultimate Edition", stay separate.
 - **GeForce NOW.** Availability comes from the "NVIDIA GeForce NOW" feature set by the [NVIDIA GeForce NOW Enabler](https://github.com/darklinkpower/PlaynitePlugin-NVIDIAGeForceNowEnabler) extension. Without that extension, the badge and filter are not shown.
-- **Covers.** Playnite does not keep the original address of its images, so the extension searches for one. The result can differ from the cover you chose in Playnite. To always use yours, select "Solo miniature locali" (local thumbnails only).
-- **Store links.** They come from the links saved in Playnite. When the right one is missing, the icon opens a search on that store, or the store home page for Amazon and Battle.net.
+- **Covers.** Playnite does not keep the original address of its images, so the extension searches for one. The result can differ from the cover you chose in Playnite. To always use yours, select "Solo miniature locali" (local thumbnails only). If the cover is saved in Playnite as an `http://` link, its `https://` version is used when it works; otherwise the page shows the default cover.
+- **Store links.** They come from the links saved in Playnite. When the right one is missing, the icon opens a search on that store, or a general page of the store for those without a search link: Amazon (Prime Gaming), Battle.net (Blizzard) and EA (Origin).
 - **Moving the page.** Copy `index.html` together with the `library-details-….js` files and, if present, the `covers` folder.
 
 ## Development

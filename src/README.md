@@ -122,12 +122,12 @@ Every ordering is deterministic. This matters: an unchanged library must produce
 
 Playnite downloads images into its database and does not keep their URL, so `CoverResolver` looks for one again. For each entry of a group, in order, until a URL is found:
 
-1. The game's own cover, when Playnite stores a URL instead of a file.
+1. The game's own cover, when Playnite stores a URL instead of a file. An HTTPS URL is used as it is, without a request. For an HTTP one, only its HTTPS version is tried, with the same cache as below. If that does not work, the entry has no cover: a warning is logged at each export and the other sources are not queried.
 2. The cache.
 3. Steam's CDN, `library_600x900.jpg`, if a Steam ID is known.
 4. `PlayniteLibraryReader.FindCoverUrls`: the IGDB plugin, then the game's library plugin, then the other metadata plugins that offer covers.
 
-Candidates are normalized by `Optimize` (HTTPS, and a smaller size for IGDB images) and accepted only if the server answers with an image. The candidate list is lazy, so a source is queried only if the previous ones failed.
+The other candidates are normalized by `Optimize` (HTTPS, and a smaller size for IGDB images) and accepted only if the server answers with an image. The candidate list is lazy, so a source is queried only if the previous ones failed.
 
 **Cache.** `covers.json` maps a game ID to:
 
@@ -139,13 +139,13 @@ Candidates are normalized by `Optimize` (HTTPS, and a smaller size for IGDB imag
 
 **Rechecking.** With `RecheckCovers` enabled, each cached URL is requested again. Working links are kept; broken ones and "not found" results are looked up again.
 
-**Network failures.** Timeouts, HTTP 5xx and 429 are not proof that a cover is missing, so they are never cached and a known URL is kept. After 5 failures in a row the resolver considers itself offline and uses only the cache for the rest of the export.
+**Network failures.** Timeouts, HTTP 5xx and 429 are not proof that a cover is missing, so they are never cached and a known URL is kept. After 5 failures in a row the resolver considers itself offline and uses only the cache for the rest of the export. Errors on the HTTPS version of an HTTP cover do not count, because a server without HTTPS fails in the same way.
 
 **Limits.** At most 4 groups are resolved in parallel, and only one metadata extension is queried at a time because extensions are not guaranteed to be thread safe. The cache is saved every 100 groups and when the export ends or is cancelled.
 
 ## Store links and descriptions
 
-**`StoreLinks.Find`** matches the store name against a table. Each row has a pattern for the store name, a pattern for valid product pages and a fallback URL. Steam links are built from the Steam ID. Other stores use the first game link that matches the product page pattern, then the fallback. Unknown stores return `null` and the page shows their name without a link.
+**`StoreLinks.Find`** matches the store name against a table. Each row has a pattern for the store name, a pattern for valid product pages and a fallback URL. Steam links are built from the Steam ID. Other stores use the first game link that matches the product page pattern, then the fallback. The fallback is a search for the title, except for Amazon (Prime Gaming), Battle.net (Blizzard) and EA (Origin), where it is a general page of the store. Unknown stores return `null` and the page shows their name without a link.
 
 **`DescriptionText.FromHtml`** removes scripts, styles and tags, turns block elements into lines and list items into bullets, and decodes entities. Text longer than 1200 characters is cut at the end of a sentence or line if possible, otherwise at a word.
 
@@ -230,7 +230,7 @@ Library data must reach the DOM only through `textContent`, `append` or attribut
 
 Each command has a 5-minute limit and is stopped if the export is cancelled. `GIT_TERMINAL_PROMPT=0` makes git fail instead of waiting for a password.
 
-`ValidateTarget` checks the URL, branch and folder when the settings are saved. It rejects values that git could read as options, folders outside the repository, and URLs containing a password or token.
+`ValidateTarget` checks the URL, branch and folder when the settings are saved. It rejects values that git could read as options, folders outside the repository, and HTTPS URLs with anything before an `@`: a token there cannot be told apart from a user name.
 
 ## Settings
 
@@ -244,7 +244,7 @@ Each command has a 5-minute limit and is stopped if the export is cancelled. `GI
 - Manual exports show errors in a dialog. Automatic exports always end with a Playnite notification: the result, which opens the page when clicked, or the error, which opens the settings. Each one replaces the previous one; `Notify` removes it first because Playnite ignores a notification whose ID is already listed.
 - Failures are written to Playnite's extension log, `extensions.log`, together with the steps of an automatic export (update received, started, completed or cancelled) and the result of manual ones. If "Library updated" is missing, Playnite did not raise the event: at startup it updates the library only as often as its own settings say.
 - A failing metadata extension is logged and skipped; it never stops the export.
-- An unreadable cover file is skipped and the page shows the default cover.
+- A cover file that is damaged, locked or not accessible is logged and skipped, and the page shows the default cover. Failing to write a thumbnail to the output folder still stops the export.
 
 ## Files on disk
 
