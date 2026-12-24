@@ -84,10 +84,16 @@ namespace LibraryHtmlExporter.Core
             var target = subfolder.Length > 0 ? Path.Combine(clone, subfolder.Replace('/', Path.DirectorySeparatorChar)) : clone;
             Directory.CreateDirectory(target);
             PageWriter.EnsureReplaceable(target);
+            var details = PageWriter.DetailsFiles(target).Concat(PageWriter.DetailsFiles(exportFolder)).Select(Path.GetFileName).Distinct().ToList();
             CopyExport(exportFolder, target);
 
             var prefix = subfolder.Length > 0 ? subfolder + "/" : string.Empty;
-            Git(token, false, "add", "-A", "-f", "--", prefix + PageWriter.PageName, prefix + PageWriter.DetailsName);
+            Git(token, false, "add", "-A", "-f", "--", prefix + PageWriter.PageName);
+            foreach (var name in details)
+            {
+                Git(token, false, "add", "-A", "-f", "--", prefix + name);
+            }
+
             var covers = prefix + PageWriter.CoversFolder;
             if (PageWriter.ThumbnailFiles(target).Count > 0 || Git(token, false, "ls-files", "--", covers).Output.Length > 0)
             {
@@ -106,14 +112,15 @@ namespace LibraryHtmlExporter.Core
 
         private static void CopyExport(string source, string target)
         {
-            foreach (var name in new[] { PageWriter.PageName, PageWriter.DetailsName })
-            {
-                File.Copy(Path.Combine(source, name), Path.Combine(target, name), true);
-            }
-
-            foreach (var old in PageWriter.ThumbnailFiles(target))
+            File.Copy(Path.Combine(source, PageWriter.PageName), Path.Combine(target, PageWriter.PageName), true);
+            foreach (var old in PageWriter.DetailsFiles(target).Concat(PageWriter.ThumbnailFiles(target)))
             {
                 File.Delete(old);
+            }
+
+            foreach (var file in PageWriter.DetailsFiles(source))
+            {
+                File.Copy(file, Path.Combine(target, Path.GetFileName(file)), true);
             }
 
             foreach (var file in PageWriter.ThumbnailFiles(source))

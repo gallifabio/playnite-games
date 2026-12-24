@@ -67,7 +67,7 @@ The name and email appear in the public history. GitHub offers a [noreply addres
 4. Export once.
 5. On GitHub, open **Settings → Pages**, choose **Deploy from a branch**, and select the same branch and folder.
 
-A commit is created only when something has changed. The extension never force-pushes, and it stops instead of overwriting an `index.html` or `library-details.js` that it did not create.
+A commit is created only when something has changed. The extension never force-pushes, and it stops instead of overwriting an `index.html` that it did not create.
 
 > [!NOTE]
 > On a public repository, anyone can see the list of your games.
@@ -78,7 +78,7 @@ A commit is created only when something has changed. The extension never force-p
 - **GeForce NOW.** Availability comes from the "NVIDIA GeForce NOW" feature set by the [NVIDIA GeForce NOW Enabler](https://github.com/darklinkpower/PlaynitePlugin-NVIDIAGeForceNowEnabler) extension. Without that extension, the badge and filter are not shown.
 - **Covers.** Playnite does not keep the original address of its images, so the extension searches for one. The result can differ from the cover you chose in Playnite. To always use yours, select "Solo miniature locali" (local thumbnails only).
 - **Store links.** They come from the links saved in Playnite. When the right one is missing, the icon opens a search on that store, or the store home page for Amazon and Battle.net.
-- **Moving the page.** Copy `index.html` together with `library-details.js` and, if present, the `covers` folder.
+- **Moving the page.** Copy `index.html` together with the `library-details-….js` files and, if present, the `covers` folder.
 
 ## Development
 

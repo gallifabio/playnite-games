@@ -159,17 +159,35 @@ internal static class Program
         var html = File.ReadAllText(Path.Combine(dir, "index.html"));
         Check(!html.Contains("<script>alert") && html.Contains("{{DATE}}\""), "titles cannot inject markup or placeholders");
         Check(!PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 5)), "unchanged library leaves the page alone");
-        var details = Path.Combine(dir, PageWriter.DetailsName);
+        Func<string[]> details = () => PageWriter.DetailsFiles(dir).Select(Path.GetFileName).ToArray();
+        Func<string> current = () => details().Single(f => File.ReadAllText(Path.Combine(dir, "index.html")).Contains("'" + f + "'"));
+        var first = current();
         groups[0].Description = "nuova";
-        Check(PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 5)) && File.ReadAllText(details).Contains("nuova") && File.ReadAllText(Path.Combine(dir, "index.html")) != html, "changed details update file and page");
-        Check(!html.Contains("{{DETAILS}}"), "page points to its details");
+        Check(PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 5)) && File.ReadAllText(Path.Combine(dir, current())).Contains("nuova") && File.ReadAllText(Path.Combine(dir, "index.html")) != html, "changed details update file and page");
+        var second = current();
+        Check(second != first && details().Length == 2, "new details get a new name and the previous file stays");
+        groups[0].Description = "terza";
+        PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 6));
+        Check(details().Length == 2 && details().Contains(second) && !details().Contains(first), "older details are removed");
+        Check(!PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 7)) && details().Length == 2, "an unchanged export touches no details file");
+        File.Delete(Path.Combine(dir, current()));
+        Check(PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 7)) && details().Length == 2, "a deleted details file is restored");
         Check(PageWriter.WritePage(dir, groups, false, new DateTime(2026, 5, 5)), "changed data rewrites the page");
         File.WriteAllText(Path.Combine(dir, "index.html"), "my site");
         Check(Throws<ExportException>(() => PageWriter.EnsureReplaceable(dir)), "someone else's index.html is not overwritten");
         File.Delete(Path.Combine(dir, "index.html"));
-        PageWriter.EnsureReplaceable(dir);
-        File.WriteAllText(details, "mine");
-        Check(Throws<ExportException>(() => PageWriter.EnsureReplaceable(dir)), "someone else's details file is not overwritten");
+        var foreign = Path.Combine(dir, "library-details.js");
+        File.WriteAllText(foreign, "mine");
+        PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 8));
+        Check(File.ReadAllText(foreign) == "mine", "someone else's file with a similar name is left alone");
+        // Upgrade from 1.4.0, whose details file had a fixed name.
+        File.WriteAllText(foreign, "/* " + PageWriter.Marker + " */");
+        File.WriteAllText(Path.Combine(dir, "index.html"), PageWriter.Marker + " 'library-details.js?v=0123456789ab'");
+        PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 8));
+        Check(File.Exists(foreign), "upgrade keeps the file of the 1.4.0 page");
+        groups[0].Description = "quarta";
+        PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 9));
+        Check(!File.Exists(foreign) && details().Length == 2, "the 1.4.0 file goes at the next change");
     }
 
     private static string MakeImage(string path, int w, int h)
@@ -229,7 +247,8 @@ internal static class Program
         Func<string, string, GitPublisher> make = (b, s) => new GitPublisher(Path.Combine(root, "clone"), remote, b, s);
 
         Check(make("", "").Publish(export, 1, CancellationToken.None), "first push to an empty repository");
-        Check(Git(remote, "ls-tree -r --name-only main") == "index.html\nlibrary-details.js", "page is on the default branch");
+        Func<string, string> tidy = s => System.Text.RegularExpressions.Regex.Replace(s, "-[0-9a-f]{12}", "-#");
+        Check(tidy(Git(remote, "ls-tree -r --name-only main")) == "index.html\nlibrary-details-#.js", "page is on the default branch");
         Check(!make("", "").Publish(export, 1, CancellationToken.None), "no commit without changes");
 
         var other = Path.Combine(root, "other");
@@ -247,7 +266,16 @@ internal static class Program
         make("", "").Publish(export, 1, CancellationToken.None);
         Check(!Git(remote, "ls-tree -r --name-only main").Contains("covers/"), "removed thumbnails leave the repository");
         Check(make("gh-pages", "docs/games").Publish(export, 1, CancellationToken.None) &&
-            Git(remote, "ls-tree -r --name-only gh-pages") == "docs/games/index.html\ndocs/games/library-details.js", "new branch and subfolder");
+            tidy(Git(remote, "ls-tree -r --name-only gh-pages")) == "docs/games/index.html\ndocs/games/library-details-#.js", "new branch and subfolder");
+        foreach (var text in new[] { "b", "c" })
+        {
+            groups[0].Description = text;
+            PageWriter.WritePage(export, groups, true, DateTime.Now);
+            make("gh-pages", "docs/games").Publish(export, 1, CancellationToken.None);
+        }
+
+        var published = Git(remote, "ls-tree -r --name-only gh-pages").Split('\n');
+        Check(published.Length == 3 && PageWriter.DetailsFiles(export).All(f => published.Contains("docs/games/" + Path.GetFileName(f))), "repository keeps only the current and previous details");
         Check(Throws<ExportException>(() => new GitPublisher(Path.Combine(root, "clone2"), Path.Combine(root, "nowhere"), "", "").Publish(export, 1, CancellationToken.None)), "git failure is reported");
     }
 

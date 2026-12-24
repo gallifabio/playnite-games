@@ -16,12 +16,12 @@ namespace LibraryHtmlExporter.Core
     public static class PageWriter
     {
         public const string PageName = "index.html";
-        /// <summary>Loaded by the page only when a card is opened. A script, not JSON: pages opened from disk cannot fetch.</summary>
-        public const string DetailsName = "library-details.js";
         public const string CoversFolder = "covers";
         public const string Marker = "Playnite Library HTML Exporter";
         private const int ThumbnailWidth = 300;
         private static readonly Regex thumbnailName = new Regex(@"^[0-9a-f]{32}-[0-9a-f]{8}\.jpg$");
+        // The name without a hash was used by version 1.4.0.
+        private static readonly Regex detailsName = new Regex(@"library-details(-[0-9a-f]{12})?\.js");
         private static readonly UTF8Encoding utf8 = new UTF8Encoding(false);
 
         [DataContract]
@@ -52,12 +52,10 @@ namespace LibraryHtmlExporter.Core
         /// <summary>Refuses to overwrite a page that this extension did not create.</summary>
         public static void EnsureReplaceable(string folder)
         {
-            foreach (var path in new[] { PageName, DetailsName }.Select(n => Path.Combine(folder, n)))
+            var page = Path.Combine(folder, PageName);
+            if (File.Exists(page) && !File.ReadAllText(page).Contains(Marker))
             {
-                if (File.Exists(path) && !File.ReadAllText(path).Contains(Marker))
-                {
-                    throw new ExportException($"{path} esiste già e non è stato creato da questa estensione. Scegli un'altra cartella.");
-                }
+                throw new ExportException($"{page} esiste già e non è stato creato da questa estensione. Scegli un'altra cartella.");
             }
         }
 
@@ -86,7 +84,12 @@ namespace LibraryHtmlExporter.Core
 
             var json = ToJson(data);
             var script = $"/* {Marker} */\nwindow.libraryDetails = {ToJson(details)};\n";
-            var detailsPath = Path.Combine(folder, DetailsName);
+            // The hash is in the name because the GitHub Pages cache ignores query strings.
+            // It is a hash and not a random value so that an unchanged library changes no file.
+            // A script, not JSON: pages opened from disk cannot fetch.
+            var detailsHash = Hash(script).Substring(0, 12);
+            var detailsFile = $"library-details-{detailsHash}.js";
+            var detailsPath = Path.Combine(folder, detailsFile);
             var detailsChanged = !File.Exists(detailsPath) || File.ReadAllText(detailsPath) != script;
             if (detailsChanged)
             {
@@ -94,10 +97,10 @@ namespace LibraryHtmlExporter.Core
             }
 
             var template = LoadTemplate();
-            var detailsHash = Hash(script).Substring(0, 12);
             var hash = Hash(template + json + detailsHash);
             var path = Path.Combine(folder, PageName);
-            if (File.Exists(path) && File.ReadAllText(path).Contains($"content=\"{hash}\""))
+            var previous = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+            if (previous.Contains($"content=\"{hash}\""))
             {
                 return detailsChanged;
             }
@@ -105,12 +108,26 @@ namespace LibraryHtmlExporter.Core
             // JSON goes last: a title containing a placeholder must stay as it is.
             var html = template
                 .Replace("{{HASH}}", hash)
-                .Replace("{{DETAILS}}", detailsHash)
+                .Replace("{{DETAILS}}", detailsFile)
                 .Replace("{{DATE}}", now.ToString("yyyy-MM-dd"))
                 .Replace("{{DATA}}", json);
             Write(path, html);
+
+            // Browsers may show the previous page for some minutes: keep the file it needs, drop older ones.
+            var previousDetails = detailsName.Match(previous).Value;
+            foreach (var old in DetailsFiles(folder).Where(f => Path.GetFileName(f) != detailsFile && Path.GetFileName(f) != previousDetails))
+            {
+                File.Delete(old);
+            }
+
             return true;
         }
+
+        /// <summary>Details files written by this extension: the current one and the previous one.</summary>
+        public static List<string> DetailsFiles(string folder) =>
+            Directory.GetFiles(folder, "library-details*.js")
+                .Where(f => detailsName.Match(Path.GetFileName(f)).Value == Path.GetFileName(f) && File.ReadAllText(f).Contains(Marker))
+                .ToList();
 
         private static string ToJson(object value)
         {

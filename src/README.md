@@ -64,11 +64,11 @@ flowchart TD
     B -->|GameGrouper.Group| C[GameGroup list]
     C -->|CoverResolver.ResolveAsync| D[Groups with cover URLs]
     D -->|PageWriter.WriteThumbnails| E[Local thumbnails for groups without a URL]
-    E -->|PageWriter.WritePage| F[index.html and library-details.js]
+    E -->|PageWriter.WritePage| F[index.html and details file]
     F -->|GitPublisher.Publish, if enabled| G[Commit and push]
 ```
 
-Before reading the library, `PageWriter.EnsureReplaceable` checks that existing files in the output folder were created by this extension.
+Before reading the library, `PageWriter.EnsureReplaceable` checks that an existing page in the output folder was created by this extension.
 
 The cover mode decides which steps run:
 
@@ -153,9 +153,9 @@ Candidates are normalized by `Optimize` (HTTPS, and a smaller size for IGDB imag
 
 ```
 <output folder>/
-├── index.html            page, styles, script and the data needed by the grid
-├── library-details.js    genres, descriptions and store links
-└── covers/               thumbnails, only if needed
+├── index.html                    page, styles, script and the data needed by the grid
+├── library-details-<hash>.js     genres, descriptions and store links
+└── covers/                       thumbnails, only if needed
     └── <game id>-<hash of the cover key>.jpg
 ```
 
@@ -174,7 +174,7 @@ Candidates are normalized by `Optimize` (HTTPS, and a smaller size for IGDB imag
 
 ### Details
 
-`library-details.js` assigns an object to `window.libraryDetails`. Its keys are `title|year`, with nothing after the bar when the year is unknown.
+`library-details-<hash>.js` assigns an object to `window.libraryDetails`. Its keys are `title|year`, with nothing after the bar when the year is unknown.
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -184,18 +184,22 @@ Candidates are normalized by `Optimize` (HTTPS, and a smaller size for IGDB imag
 
 It is a script rather than JSON because browsers do not allow a page opened from disk to `fetch` a local file. Keys are used instead of positions so that a cached page never shows the details of the wrong game.
 
+The name contains a hash of the content, so a new version can never be mistaken for a cached one. A query string is not enough: the GitHub Pages cache ignores it. The hash also means that an unchanged library changes no file, which a random name would not guarantee.
+
+After writing a new page, `WritePage` keeps two details files: the current one and the one used by the previous page, which browsers and the CDN may still serve for about 10 minutes. Older ones are deleted. Version 1.4.0 used the fixed name `library-details.js`; it is cleaned up in the same way.
+
 ### Template placeholders
 
 | Placeholder | Value |
 |---|---|
 | `{{HASH}}` | Hash of template, data and details. If the existing page has the same one, it is not rewritten |
-| `{{DETAILS}}` | Hash of the details file, used in its URL to bypass outdated caches |
+| `{{DETAILS}}` | Name of the current details file |
 | `{{DATE}}` | Export date |
 | `{{DATA}}` | Grid data. Replaced last, so that titles containing a placeholder are left alone |
 
 ### Rules to keep
 
-- **Marker.** Both files contain `PageWriter.Marker`. It is how the extension recognises its own files; without it, the next export refuses to overwrite them.
+- **Marker.** The page and the details files contain `PageWriter.Marker`. It is how the extension recognises its own files; without it, the next export refuses to overwrite the page and leaves the details files alone.
 - **Escaping.** `<` is written as `\u003c` in all JSON, so a title cannot close the script element.
 - **Thumbnail names.** Only files that match the generated name pattern are ever deleted. Anything else in `covers` belongs to the user.
 
@@ -309,8 +313,8 @@ Git tests use local repositories only. Playnite interfaces are replaced by a sma
 3. Tag the commit with the version preceded by `v` and push the tag:
 
 ```powershell
-git tag -a v1.4.1 -m "Library HTML Exporter 1.4.1"
-git push origin v1.4.1
+git tag -a v1.5.0 -m "Library HTML Exporter 1.5.0"
+git push origin v1.5.0
 ```
 
 The pipeline stops if the tag does not match the manifest.
