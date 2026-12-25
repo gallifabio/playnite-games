@@ -54,9 +54,9 @@ namespace LibraryHtmlExporter
 
         public Dictionary<CoverMode, string> CoverModes { get; } = new Dictionary<CoverMode, string>
         {
-            { CoverMode.OnlineThenLocal, "Link online, miniatura locale se manca (consigliato)" },
-            { CoverMode.OnlineOnly, "Solo link online" },
-            { CoverMode.LocalOnly, "Solo miniature locali delle copertine di Playnite" }
+            { CoverMode.OnlineThenLocal, "Online links, local thumbnail if missing (recommended)" },
+            { CoverMode.OnlineOnly, "Online links only" },
+            { CoverMode.LocalOnly, "Local thumbnails of the Playnite covers only" }
         };
 
         public RelayCommand<object> BrowseCommand { get; }
@@ -98,17 +98,17 @@ namespace LibraryHtmlExporter
             {
                 if (s.AutoExport || s.GitEnabled)
                 {
-                    errors.Add("Indica la cartella di esportazione.");
+                    errors.Add("Enter the export folder.");
                 }
             }
             else if (s.OutputFolder.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathRooted(s.OutputFolder))
             {
-                errors.Add("La cartella di esportazione deve essere un percorso completo valido.");
+                errors.Add("The export folder must be a valid full path.");
             }
 
             if (s.MaxYearGap < 0 || s.MaxYearGap > 100)
             {
-                errors.Add("La differenza massima di anni deve essere tra 0 e 100.");
+                errors.Add("The maximum year difference must be between 0 and 100.");
             }
 
             if (s.GitEnabled)

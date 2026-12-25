@@ -9,7 +9,7 @@ namespace LibraryHtmlExporter.Core
     public static class GameGrouper
     {
         public const string GeforceNowName = "NVIDIA GeForce NOW";
-        public const string NoStore = "Senza store";
+        public const string NoStore = "No store";
 
         public static List<GameGroup> Group(IEnumerable<GameEntry> entries, int maxYearGap)
         {

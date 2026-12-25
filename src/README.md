@@ -97,7 +97,7 @@ A new library update cancels the pending automatic export and starts the wait ag
 
 ## Reading the library
 
-`PlayniteLibraryReader` creates one `GameEntry` per game that has a name and, unless the setting says otherwise, is not hidden.
+`PlayniteLibraryReader` creates one `GameEntry` per game that has a name and, unless the setting says otherwise, is not hidden. Hidden games with the `[DH] Hidden` tag are always read: they are the other copies of a game, hidden by the DuplicateHider extension, and without them the page would miss their stores.
 
 - **Store:** the game's source name; if missing, the name of its library plugin; otherwise `GameGrouper.NoStore`.
 - **Steam ID:** `GameId` for games of the Steam library when it fits in 32 bits (larger values are mods and shortcuts), otherwise the first Steam store link of the game.
@@ -209,7 +209,7 @@ After writing a new page, `WritePage` keeps two details files: the current one a
 
 - **Rendering.** Cards are created 120 at a time as the user scrolls, driven by an `IntersectionObserver` on `#more`. Covers use `loading="lazy"`.
 - **Filtering.** `apply()` is the only place that computes `view`, the filtered and sorted list. Call it after changing any filter.
-- **Letters.** Anchors are `#lettera-A` … `#lettera-Z` and `#lettera-0-9`. A target card may not exist yet, so `reach()` creates the missing cards before the browser follows the anchor. The bar is hidden when sorting by year.
+- **Letters.** Anchors are `#letter-A` … `#letter-Z` and `#letter-0-9`. A target card may not exist yet, so `reach()` creates the missing cards before the browser follows the anchor. The bar is hidden when sorting by year.
 - **Suggestions.** Results already in `view` are ranked: title starts with the text, a word starts with it, it appears elsewhere, only the separate words match.
 - **Game card.** A native `<dialog>`. `loadDetails()` adds the details script on first use; after a failure, the next card opened tries again.
 - **Covers.** The default cover is always drawn underneath, so it is visible while an image loads and when it fails.
@@ -228,7 +228,7 @@ Library data must reach the DOM only through `textContent`, `append` or attribut
 5. Stage only the extension's own files. If nothing changed, stop.
 6. Commit and push. It never forces: a rejected push is reported and the next export starts from the new remote state.
 
-Each command has a 5-minute limit and is stopped if the export is cancelled. `GIT_TERMINAL_PROMPT=0` makes git fail instead of waiting for a password.
+Each command has a 5-minute limit and is stopped if the export is cancelled. `GIT_TERMINAL_PROMPT=0` makes git fail instead of waiting for a password, and `LC_ALL=C` keeps its error messages in English.
 
 `ValidateTarget` checks the URL, branch and folder when the settings are saved. It rejects values that git could read as options, folders outside the repository, and HTTPS URLs with anything before an `@`: a token there cannot be told apart from a user name.
 
@@ -331,7 +331,7 @@ The pipeline stops if the tag does not match the manifest.
 
 ## Known limitations
 
-- All text in the extension and in the page is Italian and not localized.
+- The extension and the page are in English only.
 - Editions with different names are not merged.
 - Changing a game's links in Playnite does not refresh its cached cover; changing the cover does.
 - A wrong Steam link gives a wrong cover, because the Steam ID is used first.

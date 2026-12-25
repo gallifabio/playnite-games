@@ -118,19 +118,19 @@ namespace LibraryHtmlExporter
             yield return new MainMenuItem
             {
                 MenuSection = "@" + Title,
-                Description = "Esporta ora",
+                Description = "Export now",
                 Action = _ => ManualExport()
             };
             yield return new MainMenuItem
             {
                 MenuSection = "@" + Title,
-                Description = "Apri la pagina esportata",
+                Description = "Open the exported page",
                 Action = _ => OpenPage()
             };
             yield return new MainMenuItem
             {
                 MenuSection = "@" + Title,
-                Description = "Impostazioni",
+                Description = "Settings",
                 Action = _ => OpenSettingsView()
             };
         }
@@ -150,7 +150,7 @@ namespace LibraryHtmlExporter
                 {
                     message = ExportAsync(progress, linked.Token).GetAwaiter().GetResult();
                 }
-            }, new GlobalProgressOptions("Esportazione della libreria…", true) { IsIndeterminate = false });
+            }, new GlobalProgressOptions("Exporting the library…", true) { IsIndeterminate = false });
 
             if (result.Error != null && !(result.Error is OperationCanceledException))
             {
@@ -174,7 +174,7 @@ namespace LibraryHtmlExporter
             }
             else
             {
-                PlayniteApi.Dialogs.ShowMessage("La pagina non è ancora stata esportata.", Title);
+                PlayniteApi.Dialogs.ShowMessage("The page has not been exported yet.", Title);
             }
         }
 
@@ -187,7 +187,7 @@ namespace LibraryHtmlExporter
                 var options = ExporterSettingsViewModel.Copy(settings.Settings);
                 if (string.IsNullOrEmpty(options.OutputFolder))
                 {
-                    throw new ExportException("Indica la cartella di esportazione nelle impostazioni.");
+                    throw new ExportException("Enter the export folder in the settings.");
                 }
 
                 Directory.CreateDirectory(options.OutputFolder);
@@ -208,26 +208,26 @@ namespace LibraryHtmlExporter
                         if (progress != null)
                         {
                             progress.CurrentProgressValue = count;
-                            progress.Text = $"Ricerca delle copertine: {count} di {groups.Count}";
+                            progress.Text = $"Looking for covers: {count} of {groups.Count}";
                         }
                     }, token).ConfigureAwait(false);
                 }
 
                 PageWriter.WriteThumbnails(options.OutputFolder, groups, options.CoverMode != CoverMode.OnlineOnly, token, message => logger.Warn(message));
                 var changed = PageWriter.WritePage(options.OutputFolder, groups, reader.GeforceNowInstalled, DateTime.Now);
-                var message = changed ? $"Esportati {groups.Count} titoli." : $"Pagina già aggiornata ({groups.Count} titoli).";
+                var message = changed ? $"Page exported (titles: {groups.Count})." : $"The page was already up to date (titles: {groups.Count}).";
 
                 if (options.GitEnabled)
                 {
                     if (progress != null)
                     {
-                        progress.Text = "Pubblicazione su GitHub…";
+                        progress.Text = "Publishing on GitHub…";
                     }
 
                     var publisher = new GitPublisher(Path.Combine(GetPluginUserDataPath(), "repo"), options.GitUrl, options.GitBranch, options.GitSubfolder);
                     message += publisher.Publish(options.OutputFolder, groups.Count, token)
-                        ? " Commit e push completati."
-                        : " Il repository era già aggiornato.";
+                        ? " Commit and push completed."
+                        : " The repository was already up to date.";
                 }
 
                 return message;

@@ -15,6 +15,8 @@ namespace LibraryHtmlExporter
         public static readonly Guid GeforceNowPluginId = Guid.Parse("5f2dfd12-5f13-46fe-bcdd-64eb53ace26a");
         private static readonly Guid steamPluginId = Guid.Parse("cb91dfc9-b977-43bf-8e70-55f46e410fab");
         private static readonly Guid igdbPluginId = Guid.Parse("000001DB-DBD1-46C6-B5D0-B1BA559D10E4");
+        // DuplicateHider hides every copy of a game but one, and marks them with this tag.
+        private const string duplicateTag = "[DH] Hidden";
         private static readonly Regex steamLink = new Regex(@"store\.steampowered\.com/app/(\d+)", RegexOptions.IgnoreCase);
         private static readonly ILogger logger = LogManager.GetLogger();
         private readonly IPlayniteAPI api;
@@ -29,8 +31,11 @@ namespace LibraryHtmlExporter
         public List<GameEntry> Read(bool includeHidden, bool includeDescriptions)
         {
             var libraries = api.Addons.Plugins.OfType<LibraryPlugin>().GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Name);
+            var duplicateTags = new HashSet<Guid>(api.Database.Tags
+                .Where(t => string.Equals(t.Name?.Trim(), duplicateTag, StringComparison.OrdinalIgnoreCase))
+                .Select(t => t.Id));
             return api.Database.Games
-                .Where(g => (includeHidden || !g.Hidden) && !string.IsNullOrWhiteSpace(g.Name))
+                .Where(g => (includeHidden || !g.Hidden || g.TagIds?.Any(duplicateTags.Contains) == true) && !string.IsNullOrWhiteSpace(g.Name))
                 .Select(g => ToEntry(g, libraries, includeDescriptions))
                 .ToList();
         }

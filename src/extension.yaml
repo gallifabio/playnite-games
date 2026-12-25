@@ -1,7 +1,7 @@
 Id: LibraryHtmlExporter_Plugin
 Name: Library HTML Exporter
 Author: Library HTML Exporter
-Version: 1.4.3
+Version: 1.4.4
 Module: LibraryHtmlExporter.dll
 Type: GenericPlugin
 Icon: icon.png

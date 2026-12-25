@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,7 +15,7 @@ try {
   if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
 } catch (e) { /* storage blocked: follow the device */ }
 </script>
-<title>La mia libreria giochi</title>
+<title>My game library</title>
 <style>
 :root {
   color-scheme: light;
@@ -152,8 +152,8 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
 </template>
 <header>
   <div>
-  <h1>La mia libreria giochi</h1>
-  <p>Aggiornata il <time datetime="{{DATE}}">{{DATE}}</time></p>
+  <h1>My game library</h1>
+  <p>Updated on <time datetime="{{DATE}}">{{DATE}}</time></p>
   </div>
   <button type="button" id="theme">
     <svg class="moon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.8 8.8 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.8 9.8 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
@@ -163,33 +163,33 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
 <div class="bar">
 <form class="filters" role="search" onsubmit="return false">
   <div class="search">
-    <input type="search" id="q" placeholder="Cerca un titolo" aria-label="Cerca un titolo" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest">
-    <button type="button" id="clear" aria-label="Svuota la ricerca" title="Svuota la ricerca" hidden>
+    <input type="search" id="q" placeholder="Search for a title" aria-label="Search for a title" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest">
+    <button type="button" id="clear" aria-label="Clear the search" title="Clear the search" hidden>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
     </button>
-    <ul id="suggest" role="listbox" aria-label="Titoli suggeriti" hidden></ul>
+    <ul id="suggest" role="listbox" aria-label="Suggested titles" hidden></ul>
   </div>
-  <select id="store" aria-label="Store"><option value="">Tutti gli store</option></select>
-  <select id="sort" aria-label="Ordinamento">
-    <option value="name">Titolo A–Z</option>
-    <option value="new">Più recenti</option>
-    <option value="old">Meno recenti</option>
+  <select id="store" aria-label="Store"><option value="">All stores</option></select>
+  <select id="sort" aria-label="Sort order">
+    <option value="name">Title A–Z</option>
+    <option value="new">Newest first</option>
+    <option value="old">Oldest first</option>
   </select>
   <label class="toggle" id="gfnBox" hidden><input type="checkbox" id="gfn">GeForce NOW</label>
 </form>
-<nav class="letters" id="letters" aria-label="Vai alla lettera"></nav>
+<nav class="letters" id="letters" aria-label="Go to letter"></nav>
 </div>
 <main>
   <p id="count" role="status"></p>
   <ul id="grid"></ul>
   <div id="more" aria-hidden="true"></div>
-  <div id="empty" hidden>Nessun titolo corrisponde ai filtri.<br><button type="button" id="reset">Azzera i filtri</button></div>
+  <div id="empty" hidden>No titles match the filters.<br><button type="button" id="reset">Reset the filters</button></div>
 </main>
-<button type="button" id="toTop" aria-label="Torna all'inizio" title="Torna all'inizio" hidden>
+<button type="button" id="toTop" aria-label="Back to top" title="Back to top" hidden>
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg>
 </button>
 <dialog id="popup" aria-labelledby="pTitle">
-  <button type="button" id="pClose" aria-label="Chiudi" title="Chiudi">
+  <button type="button" id="pClose" aria-label="Close" title="Close">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
   </button>
   <div class="sheet">
@@ -210,7 +210,7 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
   var $ = function (id) { return document.getElementById(id); };
   var PAGE = 120, view = [], shown = 0;
   var fold = function (s) { return s.normalize('NFD').replace(/[\u0300-\u036f™®©]/g, '').toLowerCase(); };
-  var collator = new Intl.Collator('it', { numeric: true, sensitivity: 'base' });
+  var collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
   var stores = new Map();
   data.games.forEach(function (g) {
@@ -223,7 +223,7 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
   });
   $('gfnBox').hidden = !data.gfn;
   var time = document.querySelector('time');
-  time.textContent = new Date(time.dateTime + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+  time.textContent = new Date(time.dateTime + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -255,7 +255,7 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
     var li = el('li'), cover = el('button', 'cover');
     cover.type = 'button';
     cover.setAttribute('aria-haspopup', 'dialog');
-    cover.setAttribute('aria-label', 'Scheda di ' + g.n);
+    cover.setAttribute('aria-label', 'Details of ' + g.n);
     cover.addEventListener('click', function () { openGame(g); });
     fillCover(cover, g, true);
     li.append(cover, el('h2', '', g.n), el('p', 'meta', (g.y ? g.y + ' · ' : '') + g.s.join(', ')));
@@ -295,7 +295,7 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
       var icon = ICONS.find(function (x) { return x[0].test(name); });
       var item = el(link ? 'a' : 'span', '', icon ? '' : name);
       if (link) { item.href = link; item.target = '_blank'; item.rel = 'noopener'; }
-      item.title = link ? 'Apri su ' + name : name;
+      item.title = link ? 'Open on ' + name : name;
       if (icon) {
         item.setAttribute('aria-label', item.title);
         if (!link) item.setAttribute('role', 'img');
@@ -321,7 +321,7 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
     $('pTitle').textContent = g.n;
     if (g.y) $('pTitle').append(' ', el('small', '', '(' + g.y + ')'));
     $('pGenres').textContent = '';
-    $('pText').textContent = 'Caricamento…';
+    $('pText').textContent = 'Loading…';
     showStores(g);
     $('popup').showModal();
     document.querySelector('.sheet').scrollTop = 0;
@@ -329,10 +329,10 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
       if (opened !== g) return;
       var d = all[g.n + '|' + (g.y || '')] || {};
       $('pGenres').textContent = (d.g || []).join(' · ');
-      $('pText').textContent = d.d || 'Nessuna descrizione disponibile.';
+      $('pText').textContent = d.d || 'No description available.';
       showStores(g, d.l);
     }, function () {
-      if (opened === g) $('pText').textContent = 'Dettagli non disponibili: controlla la connessione e ricarica la pagina.';
+      if (opened === g) $('pText').textContent = 'Details not available: check your connection and reload the page.';
     });
   }
 
@@ -340,7 +340,7 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
     var part = document.createDocumentFragment(), end = Math.min(Math.max(shown + PAGE, upTo || 0), view.length);
     view.slice(shown, end).forEach(function (g) {
       var li = card(g);
-      if (firsts[g.letter] === g) li.id = 'lettera-' + g.letter;
+      if (firsts[g.letter] === g) li.id = 'letter-' + g.letter;
       part.append(li);
     });
     shown = end;
@@ -351,7 +351,7 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
   var firsts = {};
   var letters = ['0-9'].concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')).map(function (l) {
     var a = el('a', '', l === '0-9' ? '#' : l);
-    if (l === '0-9') a.setAttribute('aria-label', 'Numeri e simboli');
+    if (l === '0-9') a.setAttribute('aria-label', 'Numbers and symbols');
     // The card may not exist yet: create it, then let the browser follow the anchor.
     a.addEventListener('click', function () { reach(l); });
     $('letters').append(a);
@@ -368,7 +368,7 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
     $('letters').hidden = !alphabetical;
     if (alphabetical) view.forEach(function (g) { firsts[g.letter] = firsts[g.letter] || g; });
     letters.forEach(function (x) {
-      if (firsts[x.letter]) x.link.href = '#lettera-' + x.letter;
+      if (firsts[x.letter]) x.link.href = '#letter-' + x.letter;
       else x.link.removeAttribute('href');
     });
   }
@@ -393,8 +393,8 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
     shown = 0;
     $('grid').replaceChildren();
     $('count').textContent = view.length === data.games.length
-      ? view.length.toLocaleString('it-IT') + (view.length === 1 ? ' titolo' : ' titoli')
-      : view.length.toLocaleString('it-IT') + ' di ' + data.games.length.toLocaleString('it-IT') + ' titoli';
+      ? view.length.toLocaleString('en') + (view.length === 1 ? ' title' : ' titles')
+      : view.length.toLocaleString('en') + ' of ' + data.games.length.toLocaleString('en') + ' titles';
     $('empty').hidden = view.length > 0;
     $('clear').hidden = !$('q').value;
     more();
@@ -507,7 +507,7 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
   function isDark() { return root.dataset.theme ? root.dataset.theme === 'dark' : systemDark.matches; }
   // The icon shows the theme that a click switches to.
   function showTheme() {
-    var dark = isDark(), label = dark ? 'Passa al tema chiaro' : 'Passa al tema scuro';
+    var dark = isDark(), label = dark ? 'Switch to the light theme' : 'Switch to the dark theme';
     document.querySelector('#theme .sun').style.display = dark ? '' : 'none';
     document.querySelector('#theme .moon').style.display = dark ? 'none' : '';
     $('theme').title = label;
@@ -523,10 +523,10 @@ h2 { margin: 10px 0 2px; font-size: 1rem; font-weight: 600; line-height: 1.3; ov
 
   apply();
   // Opened from a link to a letter.
-  var linked = /^#lettera-([A-Z]|0-9)$/.exec(location.hash);
+  var linked = /^#letter-([A-Z]|0-9)$/.exec(location.hash);
   if (linked && firsts[linked[1]]) {
     reach(linked[1]);
-    requestAnimationFrame(function () { document.getElementById('lettera-' + linked[1]).scrollIntoView(); });
+    requestAnimationFrame(function () { document.getElementById('letter-' + linked[1]).scrollIntoView(); });
   }
 })();
 </script>

@@ -37,24 +37,24 @@ namespace LibraryHtmlExporter.Core
             var isHttps = Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.AbsolutePath.Length > 1;
             if (!isSsh && !isHttps)
             {
-                errors.Add("URL del repository non valido. Esempi: https://github.com/utente/repo.git oppure git@github.com:utente/repo.git");
+                errors.Add("Invalid repository URL. Examples: https://github.com/user/repo.git or git@github.com:user/repo.git");
             }
             else if (isHttps && uri.UserInfo.Length > 0)
             {
                 // A token can stand alone before the "@", where it looks just like a user name.
-                errors.Add("Non inserire nome utente, password o token nell'URL del repository: usa le credenziali già configurate in git.");
+                errors.Add("Do not put a user name, password or token in the repository URL: use the credentials already configured in git.");
             }
 
             if (branch.Length > 0 && (!Regex.IsMatch(branch, @"^[A-Za-z0-9_][A-Za-z0-9_./-]*$") || branch.Contains("..") || branch.EndsWith("/") || branch.EndsWith(".lock")))
             {
-                errors.Add("Nome del branch non valido.");
+                errors.Add("Invalid branch name.");
             }
 
             var parts = subfolder.Split(new[] { '/', '\\' });
             if (subfolder.Length > 0 && parts.Any(p => p.Length == 0 || p == "." || p == ".." ||
                 p.Equals(".git", StringComparison.OrdinalIgnoreCase) || p.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
             {
-                errors.Add("La cartella nel repository deve essere un percorso relativo, ad esempio docs.");
+                errors.Add("The folder in the repository must be a relative path, for example docs.");
             }
 
             return errors;
@@ -106,7 +106,7 @@ namespace LibraryHtmlExporter.Core
                 return false;
             }
 
-            Git(token, false, "commit", "-m", $"Aggiorna la libreria Playnite ({gameCount} titoli)");
+            Git(token, false, "commit", "-m", $"Update the Playnite library (titles: {gameCount})");
             Git(token, false, "push", "origin", "HEAD:refs/heads/" + branch);
             return true;
         }
@@ -179,6 +179,8 @@ namespace LibraryHtmlExporter.Core
             };
             // Fail instead of waiting for a password nobody can type.
             info.EnvironmentVariables["GIT_TERMINAL_PROMPT"] = "0";
+            // Git errors are shown to the user: English, like the rest of the extension.
+            info.EnvironmentVariables["LC_ALL"] = "C";
 
             var output = new StringBuilder();
             var error = new StringBuilder();
@@ -192,7 +194,7 @@ namespace LibraryHtmlExporter.Core
                 }
                 catch (Win32Exception)
                 {
-                    throw new ExportException("Impossibile avviare git: verifica che sia installato e nel PATH di sistema.");
+                    throw new ExportException("Cannot start git: check that it is installed and in the system PATH.");
                 }
 
                 process.StandardInput.Close();
@@ -214,14 +216,14 @@ namespace LibraryHtmlExporter.Core
                         }
 
                         token.ThrowIfCancellationRequested();
-                        throw new ExportException($"git {args[0]} non ha risposto entro {timeout.TotalMinutes} minuti.");
+                        throw new ExportException($"git {args[0]} did not finish within {timeout.TotalMinutes} minutes.");
                     }
                 }
 
                 process.WaitForExit();
                 if (process.ExitCode != 0 && !allowFailure)
                 {
-                    throw new ExportException($"git {args[0]} non riuscito: {error.ToString().Trim()}");
+                    throw new ExportException($"git {args[0]} failed: {error.ToString().Trim()}");
                 }
 
                 return new GitResult { ExitCode = process.ExitCode, Output = output.ToString() };

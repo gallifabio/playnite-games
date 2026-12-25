@@ -51,6 +51,7 @@ internal static class Program
             Thumbnails(root);
             GitPublishing(root);
             SettingsView(root);
+            HiddenGames();
             AutomaticExport(root);
             if (args.Contains("--online")) Online(root);
         }
@@ -102,17 +103,17 @@ internal static class Program
         var all = new[] { "https://www.gog.com/forum/x", "https://www.gog.com/en/game/toem", "https://store.epicgames.com/en-US/p/zoeti-3ccef9", "https://www.xbox.com/en-us/games/store/toem/9N7ZCLLR01B3", "javascript:alert(1)" };
         Check(url("Steam", all) == "https://store.steampowered.com/app/620/" && url("GOG", all) == all[1] && url("Epic", all) == all[2] && url("Xbox", all) == all[3], "store pages come from the game links");
         Check(url("Epic", null) == "https://store.epicgames.com/browse?q=Tom%20%26%20Co", "missing store page falls back to a search");
-        Check(url("Negozio", all) == null && url("Senza store", all) == null, "unknown stores have no link");
+        Check(url("Shop", all) == null && url("No store", all) == null, "unknown stores have no link");
 
-        Check(DescriptionText.FromHtml("<p>Uno &amp; <b>due</b></p><script>x()</script><ul><li>A</li><li>B</li></ul><br/>Fine") == "Uno & due\n• A\n• B\nFine", "description becomes multiline text");
+        Check(DescriptionText.FromHtml("<p>One &amp; <b>two</b></p><script>x()</script><ul><li>A</li><li>B</li></ul><br/>End") == "One & two\n• A\n• B\nEnd", "description becomes multiline text");
         Check(DescriptionText.FromHtml("<p> </p>") == null, "empty description is ignored");
-        var cut = DescriptionText.FromHtml(string.Concat(Enumerable.Repeat("Una frase intera. ", 200)));
-        Check(cut.Length <= DescriptionText.MaxLength + 2 && cut.EndsWith("intera.\n…"), "long description is cut at a sentence");
+        var cut = DescriptionText.FromHtml(string.Concat(Enumerable.Repeat("A whole sentence. ", 200)));
+        Check(cut.Length <= DescriptionText.MaxLength + 2 && cut.EndsWith("sentence.\n…"), "long description is cut at a sentence");
 
         var a = E("Hades", "Steam", 2020, steam: "1145360"); a.StoreUrl = "s";
-        var b = E("Hades", "Epic", 2020); b.StoreUrl = "e"; b.Description = "testo"; b.Genres.Add("Azione");
+        var b = E("Hades", "Epic", 2020); b.StoreUrl = "e"; b.Description = "text"; b.Genres.Add("Action");
         var g = GameGrouper.Group(new[] { a, b }, 3).Single();
-        Check(g.Stores.SequenceEqual(new[] { "Epic", "Steam" }) && g.StoreUrls.SequenceEqual(new[] { "e", "s" }) && g.Description == "testo" && g.Genres.Single() == "Azione", "merged game keeps every store link and the details");
+        Check(g.Stores.SequenceEqual(new[] { "Epic", "Steam" }) && g.StoreUrls.SequenceEqual(new[] { "e", "s" }) && g.Description == "text" && g.Genres.Single() == "Action", "merged game keeps every store link and the details");
     }
 
     private static void Covers(string root)
@@ -190,11 +191,11 @@ internal static class Program
         Func<string[]> details = () => PageWriter.DetailsFiles(dir).Select(Path.GetFileName).ToArray();
         Func<string> current = () => details().Single(f => File.ReadAllText(Path.Combine(dir, "index.html")).Contains("'" + f + "'"));
         var first = current();
-        groups[0].Description = "nuova";
-        Check(PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 5)) && File.ReadAllText(Path.Combine(dir, current())).Contains("nuova") && File.ReadAllText(Path.Combine(dir, "index.html")) != html, "changed details update file and page");
+        groups[0].Description = "second";
+        Check(PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 5)) && File.ReadAllText(Path.Combine(dir, current())).Contains("second") && File.ReadAllText(Path.Combine(dir, "index.html")) != html, "changed details update file and page");
         var second = current();
         Check(second != first && details().Length == 2, "new details get a new name and the previous file stays");
-        groups[0].Description = "terza";
+        groups[0].Description = "third";
         PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 6));
         Check(details().Length == 2 && details().Contains(second) && !details().Contains(first), "older details are removed");
         Check(!PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 7)) && details().Length == 2, "an unchanged export touches no details file");
@@ -213,7 +214,7 @@ internal static class Program
         File.WriteAllText(Path.Combine(dir, "index.html"), PageWriter.Marker + " 'library-details.js?v=0123456789ab'");
         PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 8));
         Check(File.Exists(foreign), "upgrade keeps the file of the 1.4.0 page");
-        groups[0].Description = "quarta";
+        groups[0].Description = "fourth";
         PageWriter.WritePage(dir, groups, true, new DateTime(2026, 5, 9));
         Check(!File.Exists(foreign) && details().Length == 2, "the 1.4.0 file goes at the next change");
     }
@@ -345,10 +346,10 @@ internal static class Program
 
         var vm = (ExporterSettingsViewModel)plugin.GetSettings(false);
         vm.BeginEdit();
-        vm.Settings.OutputFolder = @"D:\Giochi\pagina";
+        vm.Settings.OutputFolder = @"D:\Games\page";
         vm.Settings.AutoExport = true;
         vm.Settings.GitEnabled = true;
-        vm.Settings.GitUrl = "https://github.com/utente/giochi.git";
+        vm.Settings.GitUrl = "https://github.com/user/games.git";
         Check(vm.VerifySettings(out _), "settings verify");
 
         var view = plugin.GetSettingsView(false);
@@ -368,6 +369,34 @@ internal static class Program
         Check(!vm.Settings.AutoExport && vm.Settings.OutputFolder == "", "cancel restores the settings");
     }
 
+    private static T Collection<T, TItem>(List<TItem> items) where T : class =>
+        Fake<T>.Create(new Dictionary<string, object> { ["GetEnumerator"] = new Func<object[], object>(_ => items.GetEnumerator()) });
+
+    private static void HiddenGames()
+    {
+        var duplicate = new Tag("[DH] Hidden");
+        var other = new Tag("Indie");
+        var games = new List<Game>
+        {
+            new Game("Visible"),
+            new Game("Duplicate") { Hidden = true, TagIds = new List<Guid> { other.Id, duplicate.Id } },
+            new Game("Private") { Hidden = true },
+            new Game("Private tagged") { Hidden = true, TagIds = new List<Guid> { other.Id } }
+        };
+        var api = Fake<IPlayniteAPI>.Create(new Dictionary<string, object>
+        {
+            ["get_Addons"] = Fake<IAddons>.Create(new Dictionary<string, object> { ["get_Plugins"] = new List<Playnite.SDK.Plugins.Plugin>() }),
+            ["get_Database"] = Fake<IGameDatabaseAPI>.Create(new Dictionary<string, object>
+            {
+                ["get_Games"] = Collection<IItemCollection<Game>, Game>(games),
+                ["get_Tags"] = Collection<IItemCollection<Tag>, Tag>(new List<Tag> { other, duplicate })
+            })
+        });
+        Func<bool, string> names = hidden => string.Join(",", new PlayniteLibraryReader(api).Read(hidden, false).Select(e => e.Name));
+        Check(names(false) == "Visible,Duplicate", "copies hidden by DuplicateHider are exported, other hidden games are not");
+        Check(names(true) == "Visible,Duplicate,Private,Private tagged", "every hidden game is exported on request");
+    }
+
     private static void AutomaticExport(string root)
     {
         var data = Directory.CreateDirectory(Path.Combine(root, "auto-data")).FullName;
@@ -383,7 +412,8 @@ internal static class Program
             ["get_MainView"] = Fake<IMainViewAPI>.Create(new Dictionary<string, object> { ["get_UIDispatcher"] = System.Windows.Threading.Dispatcher.CurrentDispatcher }),
             ["get_Database"] = Fake<IGameDatabaseAPI>.Create(new Dictionary<string, object>
             {
-                ["get_Games"] = Fake<IItemCollection<Game>>.Create(new Dictionary<string, object> { ["GetEnumerator"] = new Func<object[], object>(_ => games.GetEnumerator()) })
+                ["get_Games"] = Collection<IItemCollection<Game>, Game>(games),
+                ["get_Tags"] = Collection<IItemCollection<Tag>, Tag>(new List<Tag>())
             }),
             ["get_Notifications"] = Fake<INotificationsAPI>.Create(new Dictionary<string, object>
             {
@@ -418,9 +448,9 @@ internal static class Program
         Check(update(1) == null && !Directory.Exists(output), "no automatic export in manual mode");
         settings.AutoExport = true;
         var first = update(20);
-        Check(first?.Type == NotificationType.Info && first.Text.Contains("Esportati 1 titoli") && File.Exists(Path.Combine(output, "index.html")), "automatic export is notified");
+        Check(first?.Type == NotificationType.Info && first.Text.Contains("Page exported (titles: 1)") && File.Exists(Path.Combine(output, "index.html")), "automatic export is notified");
         var second = update(20);
-        Check(second?.Type == NotificationType.Info && second.Text.Contains("Pagina già aggiornata"), "an export without changes is notified too");
+        Check(second?.Type == NotificationType.Info && second.Text.Contains("already up to date"), "an export without changes is notified too");
         File.WriteAllText(Path.Combine(output, "index.html"), "mine");
         Check(update(20)?.Type == NotificationType.Error, "a failed export replaces the notification with the error");
         File.Delete(Path.Combine(output, "index.html"));
@@ -443,8 +473,8 @@ internal static class Program
         add("Half-Life 2", 2004, "220", new[] { "Steam" });
         add("Disco Elysium", 2019, "632470", new[] { "Steam", "Epic", "GOG" });
         add("Alan Wake 2", 2023, null, new[] { "Epic" });
-        add("Un titolo molto lungo senza copertina: edizione definitiva da collezione", null, null, new[] { "Senza store" });
-        for (var i = 1; i <= 300; i++) add("Gioco di prova " + i, 1985 + i % 40, null, new[] { i % 3 == 0 ? "GOG" : "Epic" });
+        add("A very long title without a cover: definitive collector edition", null, null, new[] { "No store" });
+        for (var i = 1; i <= 300; i++) add("Test game " + i, 1985 + i % 40, null, new[] { i % 3 == 0 ? "GOG" : "Epic" });
         var groups = GameGrouper.Group(games, 3);
         new CoverResolver(Path.Combine(root, "cache", "online.json"), e => new string[0]).ResolveAsync(groups, null, CancellationToken.None).Wait();
         Check(groups.Count(g => g.Cover != null) == 8, "Steam covers found online");

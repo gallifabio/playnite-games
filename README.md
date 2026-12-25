@@ -15,8 +15,6 @@ Exports your [Playnite](https://playnite.link) library to a responsive web page 
 - Manual export, or automatic export after each library update.
 - Optional commit and push to a Git repository after each export.
 
-The extension settings, its messages and the exported page are currently in Italian. This guide gives the Italian labels where you need them.
-
 ## Installation
 
 Requires Playnite 10 on Windows.
@@ -29,25 +27,25 @@ To update, install the newer `.pext` the same way. Your settings are kept.
 
 ## Usage
 
-1. Open **Extensions → Library HTML Exporter → Impostazioni** (Settings) from the Playnite main menu.
+1. Open **Extensions → Library HTML Exporter → Settings** from the Playnite main menu.
 2. Choose the export folder and save.
-3. Run **Extensions → Library HTML Exporter → Esporta ora** (Export now).
-4. Open the result with **Apri la pagina esportata** (Open the exported page).
+3. Run **Extensions → Library HTML Exporter → Export now**.
+4. Open the result with **Open the exported page**.
 
 The first export can take a while because it looks up a cover for every game. Results are cached, so later exports are much faster.
 
 ### Settings
 
-| Setting | Italian label | Default | Notes |
-|---|---|---|---|
-| Export folder | Cartella di esportazione | empty | Required |
-| When to export | Quando esportare | manual | Automatic mode runs after a library update, once the database has been quiet for 15 seconds, so that other extensions can finish. The result is shown in the Playnite notifications, even when nothing has changed |
-| Covers | Copertine | online links, local thumbnail if missing | Can also use only links or only local thumbnails |
-| Check cover links | Ricontrolla i link delle copertine… | off | Checks every link at each export and replaces the broken ones. Slower |
-| Hidden games | Includi i giochi nascosti | off | |
-| Descriptions | Esporta le descrizioni dei giochi | on | Saved in a separate file that is downloaded only when a card is opened |
-| Year difference | Unisci i titoli uguali… | 3 | Games with the same title are merged only if their release years are this close |
-| Commit and push | Esegui commit e push… | off | See below |
+| Setting | Default | Notes |
+|---|---|---|
+| Export folder | empty | Required |
+| When to export | manual | Automatic mode runs after a library update, once the database has been quiet for 15 seconds, so that other extensions can finish. The result is shown in the Playnite notifications, even when nothing has changed |
+| Covers | online links, local thumbnail if missing | Can also use only links or only local thumbnails |
+| Check cover links | off | Checks every link at each export and replaces the broken ones. Slower |
+| Include hidden games | off | Copies hidden by the DuplicateHider extension are always exported, see [Good to know](#good-to-know) |
+| Export game descriptions | on | Saved in a separate file that is downloaded only when a card is opened |
+| Merge equal titles (years) | 3 | Games with the same title are merged only if their release years are this close |
+| Commit and push after each export | off | See below |
 
 ## Publishing on GitHub Pages
 
@@ -61,7 +59,7 @@ ssh -T git@github.com
 
 The name and email appear in the public history. GitHub offers a [noreply address](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address) if you prefer not to show yours.
 
-1. In the extension settings, enable **Esegui commit e push dopo ogni esportazione** and enter the repository URL (HTTPS or SSH), without user name, password or token.
+1. In the extension settings, enable **Commit and push after each export** and enter the repository URL (HTTPS or SSH), without user name, password or token.
 2. Set the branch. If the repository also contains other files, use a separate branch such as `gh-pages`; the extension creates it if needed. If left empty, the default branch is used.
 3. Leave the folder empty to publish in the root of the branch, or enter one, for example `docs`.
 4. Export once.
@@ -75,8 +73,9 @@ A commit is created only when something has changed. The extension never force-p
 ## Good to know
 
 - **Merging.** Titles are compared ignoring case, accents, punctuation and symbols. Different editions, such as "Control" and "Control Ultimate Edition", stay separate.
+- **DuplicateHider.** This extension hides all the copies of a game but one. The export includes the copies that have its `[DH] Hidden` tag, so that every store is listed. Games you hide yourself stay out, unless you enable **Include hidden games**.
 - **GeForce NOW.** Availability comes from the "NVIDIA GeForce NOW" feature set by the [NVIDIA GeForce NOW Enabler](https://github.com/darklinkpower/PlaynitePlugin-NVIDIAGeForceNowEnabler) extension. Without that extension, the badge and filter are not shown.
-- **Covers.** Playnite does not keep the original address of its images, so the extension searches for one. The result can differ from the cover you chose in Playnite. To always use yours, select "Solo miniature locali" (local thumbnails only). If the cover is saved in Playnite as an `http://` link, its `https://` version is used when it works; otherwise the page shows the default cover.
+- **Covers.** Playnite does not keep the original address of its images, so the extension searches for one. The result can differ from the cover you chose in Playnite. To always use yours, select **Local thumbnails of the Playnite covers only**. If the cover is saved in Playnite as an `http://` link, its `https://` version is used when it works; otherwise the page shows the default cover.
 - **Store links.** They come from the links saved in Playnite. When the right one is missing, the icon opens a search on that store, or a general page of the store for those without a search link: Amazon (Prime Gaming), Battle.net (Blizzard) and EA (Origin).
 - **Moving the page.** Copy `index.html` together with the `library-details-….js` files and, if present, the `covers` folder.
 

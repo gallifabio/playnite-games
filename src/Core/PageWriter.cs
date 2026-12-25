@@ -55,7 +55,7 @@ namespace LibraryHtmlExporter.Core
             var page = Path.Combine(folder, PageName);
             if (File.Exists(page) && !File.ReadAllText(page).Contains(Marker))
             {
-                throw new ExportException($"{page} esiste già e non è stato creato da questa estensione. Scegli un'altra cartella.");
+                throw new ExportException($"{page} already exists and was not created by this extension. Choose another folder.");
             }
         }
 
